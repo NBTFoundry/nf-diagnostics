@@ -4,6 +4,7 @@
 
 #include "nbt/frontend/overlay.hpp"
 #include "units.hpp"
+#include "nbt/touch/input.hpp"
 
 namespace diagnostics {
 
@@ -19,6 +20,8 @@ class Screen {
   Request push(const UnitResult results[kUnitCount], unsigned* unit);
   /* False on the list, where BACK has nothing to close. */
   bool back();
+  Request touch(const nbt::touch::Event& event, int width, const UnitResult* results,
+                unsigned* unit);
   /* `available`: diagnostics granted; `busy`: a job runs. */
   void draw(nbt::frontend::Overlay& overlay, int width, int height,
             const UnitResult results[kUnitCount], bool available, bool busy) const;
@@ -33,6 +36,8 @@ class Screen {
   Page page_;
   int focus_;
   unsigned unit_;
+  int down_row_, down_x_, down_y_;
+  bool dragged_;
 };
 
 }  // namespace diagnostics

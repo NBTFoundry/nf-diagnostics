@@ -38,15 +38,27 @@ void run(diagnostics::Scanner& scanner, Screen::Request request, unsigned unit) 
 struct Input {
   nbt::app::BackGesture back;
   uint64_t now;
+  int width;
   Screen* screen;
   diagnostics::Scanner* scanner;
   const UnitResult* results;
 
   void push() {
     unsigned unit = 0;
-    if (scanner->available()) run(*scanner, screen->push(results, &unit), unit);
+    if (scanner->available()) {
+      const Screen::Request request = screen->push(results, &unit);
+      run(*scanner, request, unit);
+    }
   }
 };
+
+void on_touch(void* context, const nbt::touch::Event& event) {
+  Input& in = *static_cast<Input*>(context);
+  if (!in.scanner->available()) return;
+  unsigned unit = 0;
+  const Screen::Request request = in.screen->touch(event, in.width, in.results, &unit);
+  run(*in.scanner, request, unit);
+}
 
 void on_controller(void* context, const nbt_controller_wire_state& state,
                    const nbt::controller::Event& event) {
@@ -99,10 +111,12 @@ int main(int argc, char** argv) {
   if (!lifecycle.send_ready()) return 1;
 
   nbt::controller::Input controller;
+  nbt::touch::Pointer pointer;
   Screen screen;
   UnitResult results[diagnostics::kUnitCount];
   Input input;
   input.now = 0;
+  input.width = width;
   input.screen = &screen;
   input.scanner = &scanner;
   input.results = results;
@@ -110,6 +124,7 @@ int main(int argc, char** argv) {
     const uint64_t now = nbt::app::monotonic_ms();
     input.now = now;
     (void)scanner.snapshot(results);
+    pointer.poll(lifecycle.touch_fd(), width, height, &on_touch, &input);
     if (lifecycle.controller_fd() >= 0) {
       controller.poll(lifecycle.controller_fd(), &on_controller, &input);
     }

@@ -2,6 +2,7 @@
 #include "screen.hpp"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 namespace diagnostics {
 
@@ -34,19 +35,22 @@ void title(Overlay& o, int width, const char* left, const char* right) {
 
 }  // namespace
 
-Screen::Screen() : page_(kList), focus_(0), unit_(0) {}
+Screen::Screen()
+    : page_(kList), focus_(0), unit_(0), down_row_(-1), down_x_(0), down_y_(0), dragged_(false) {}
 
 int Screen::items() const {
   return page_ == kList ? 1 + kUnitCount : 2;
 }
 
 void Screen::turn(int detents) {
+  down_row_ = -1;
   focus_ += detents;
   if (focus_ < 0) focus_ = 0;
   if (focus_ >= items()) focus_ = items() - 1;
 }
 
 Screen::Request Screen::push(const UnitResult results[kUnitCount], unsigned* unit) {
+  down_row_ = -1;
   switch (page_) {
     case kList:
       if (focus_ == 0) return kReadAll;
@@ -76,6 +80,7 @@ Screen::Request Screen::push(const UnitResult results[kUnitCount], unsigned* uni
 }
 
 bool Screen::back() {
+  down_row_ = -1;
   if (page_ == kList) return false;
   if (page_ == kConfirm) {
     page_ = kUnit;
@@ -85,6 +90,36 @@ bool Screen::back() {
     focus_ = 1 + static_cast<int>(unit_);
   }
   return true;
+}
+
+Screen::Request Screen::touch(const nbt::touch::Event& event, int width, const UnitResult* results,
+                              unsigned* unit) {
+  const int y = event.y - kTop;
+  const int row = event.x >= kMargin / 2 && event.x < width - kMargin / 2 && y >= 0 &&
+                          y < kRow * items() && y % kRow < kRow - 4
+                      ? y / kRow
+                      : -1;
+  if (event.phase == nbt::touch::Down) {
+    down_row_ = row;
+    down_x_ = event.x;
+    down_y_ = event.y;
+    dragged_ = false;
+  } else if (event.phase == nbt::touch::Cancel) {
+    down_row_ = -1;
+  } else {
+    const int dx = event.x - down_x_, dy = event.y - down_y_;
+    dragged_ = dragged_ || abs(dx) > kRow / 3 || abs(dy) > kRow / 3;
+    if (event.phase == nbt::touch::Up) {
+      if (dx > width / 4 && abs(dy) < dx / 2) {
+        back();
+      } else if (!dragged_ && row >= 0 && row == down_row_) {
+        focus_ = row;
+        return push(results, unit);
+      }
+      down_row_ = -1;
+    }
+  }
+  return kNothing;
 }
 
 void Screen::draw(Overlay& o, int width, int height, const UnitResult results[kUnitCount],

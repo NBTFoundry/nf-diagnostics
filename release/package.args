@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # The package description for tools/package.py (NBTFoundry/manager): one argument
 # per line. `make package` and the release workflow both use it; they add the
-# version, sequence, key, output and executable. Bridge 1.9: an ordinary
+# version, sequence, key, output and executable. Bridge 1.10: an ordinary
 # program built with the NBT toolchain (no runner: diagnostics need their own
 # process). It draws on the manager's surface (show) and is driven with the
 # controller. Optional: a status line, live settings, NBT Manager's
@@ -13,11 +13,11 @@ diagnostics
 --compat
 nbt_6.5_armv7
 --bridge
-1.9
+1.10
 --bridge-uses
 show,controller
 --bridge-optional
-status,live-settings,diag,companion
+status,live-settings,diag,companion,touch
 # Airbags, DME, second DME, gearbox, transfer case, DSC, steering, body
 # (src/units.cpp), in ascending order.
 --bridge-diag

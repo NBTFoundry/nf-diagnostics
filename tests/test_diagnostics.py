@@ -57,9 +57,12 @@ class App:
         full.update(env)
         command = [str(APP), *args]
         if fixed:  # {descriptor number the manager gives: our descriptor}
-            moves = " ".join(f"{n}<&{fd} {fd}<&-" for n, fd in fixed.items())
-            command = ["bash", "-c", f'exec "$0" "$@" {moves}', *command]
-            pass_fds = (*pass_fds, *fixed.values())
+            items = list(fixed.items())
+            base = max(max(fixed.keys()), max(fixed.values()), 20) + 1
+            stage = " ".join(f"{base + i}<&{fd} {fd}<&-" for i, (_, fd) in enumerate(items))
+            place = " ".join(f"{n}<&{base + i} {base + i}<&-" for i, (n, _) in enumerate(items))
+            command = ["bash", "-c", f'exec "$0" "$@" {stage} {place}', *command]
+            pass_fds = (*pass_fds, *(fd for _, fd in items))
         self.proc = subprocess.Popen(command, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.PIPE, env=full, pass_fds=pass_fds)
         self.lines, self.seen, self.buf = [], [], b""
@@ -242,11 +245,31 @@ class FaultCodesTest(unittest.TestCase):
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp), "NBT_BRIDGE_CAPS": caps,
             "NBT_DIAG_FD": "10", "NBT_COMPANION_FD": "11", "NBT_COMPANION_EVENTS": str(self.events),
         }
-        env.update({"NBT_CONTROLLER_FD": str(fixed.pop("controller"))} if "controller" in fixed else {})
-        controller = (int(env["NBT_CONTROLLER_FD"]),) if "NBT_CONTROLLER_FD" in env else ()
-        app = App(env, pass_fds=controller, fixed=fixed)
+        if "controller" in fixed:
+            fixed = dict(fixed)
+            fixed[8] = fixed.pop("controller")
+            env["NBT_CONTROLLER_FD"] = "8"
+        app = App(env, fixed=fixed)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         return app
+
+    def test_touch_selects_the_engine_and_keeps_the_clear_confirmation(self):
+        sender, reader = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.addCleanup(sender.close)
+        self.addCleanup(reader.close)
+        app = App({"NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
+                   "NBT_BRIDGE_CAPS": "show,touch,diag", "NBT_DATA_DIR": str(self.tmp),
+                   "NBT_TOUCH_FD": "12", "NBT_DIAG_FD": "10"},
+                  fixed={10: self.diag_app.fileno(), 12: reader.fileno()})
+        self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
+        app.wait(r"diagnostics on")
+        for seq, y in enumerate((142, 142, 142, 142, 100, 100)):
+            # Open DME, select Clear codes, then No.
+            sender.send(struct.pack("<BBBBIHHBBHH", 84, 1, 1, 0, seq, 1280, 480, 0,
+                                    1 if seq % 2 == 0 else 3, 100, y))
+        app.wait(r"DME: read: state 2, 2 codes")
+        self.assertEqual(app.stop(), 0)
+        self.assertFalse(any(uds.startswith(b"\x14") for _, uds in self.car.asked))
 
     def test_the_controller_reads_a_unit_and_reads_all(self):
         mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -321,7 +344,7 @@ class FaultCodesTest(unittest.TestCase):
 
 class PackageTest(unittest.TestCase):
     def test_the_package_declares_its_bridge_and_settings(self):
-        """The native form, signed with a throw-away key: bridge 1.9, the
+        """The native form, signed with a throw-away key: bridge 1.10, the
         diagnostics policy and the phone page."""
         verify = MGR_DIR / "build" / "nbt-verify"
         if not (MGR_DIR / "tools/package.py").exists() or not verify.exists():
@@ -356,9 +379,9 @@ class PackageTest(unittest.TestCase):
             out = subprocess.run([str(verify), str(tmp / "diagnostics-0.1.0.nbt"), str(public), "diagnostics",
                                   "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
             self.assertIn("app=diagnostics\n", out)
-            self.assertIn("bridge=1.9\n", out)
+            self.assertIn("bridge=1.10\n", out)
             self.assertIn("bridge-uses=show,controller\n", out)
-            self.assertIn("bridge-optional=status,live-settings,diag,companion\n", out)
+            self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
             self.assertIn("bridge-diag=01:codes+clear,12:codes+clear,13:codes+clear,18:codes+clear,"
                           "19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear\n", out)
 

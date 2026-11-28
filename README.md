@@ -21,6 +21,10 @@ request to the car and refuses anything else.
 Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
 
+## Touch screen
+
+Tap a row to open a unit or choose an action. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back. This package requires bridge 1.10.
+
 ## What it reads
 
 | Unit | Address | Role |
