@@ -32,8 +32,9 @@ class Screen {
   enum Page { kList, kUnit, kConfirm, kCode };
   enum Request { kNothing, kReadAll, kRead, kClear, kClose, kDetails };
 
-  /* `results`: kUnitCount of them, kept up to date by the caller. */
-  Screen(const UnitResult* results, int width, int height);
+  /* `results`: kUnitCount of them, and the last code's `details`, kept up to
+   * date by the caller. */
+  Screen(const UnitResult* results, const CodeDetails* details, int width, int height);
 
   void turn(int detents);
   /* What a push asks for; `*unit` for kRead, kClear and kDetails (then
@@ -56,12 +57,14 @@ class Screen {
   /* On a code's page: its row among the unit's codes. */
   int code() const { return code_; }
   const Layout& where() const { return layout_; }
+  const CodeDetails* details() const { return details_; }
 
  private:
   void show(Page page, int focus);
   int row_at(int x, int y) const;
 
   const UnitResult* results_;
+  const CodeDetails* details_;
   Layout layout_;
   Page page_;
   int focus_, first_;

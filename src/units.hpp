@@ -94,10 +94,37 @@ CodeRow code_row(const UnitResult& result, int row, size_t* index);
 /* What tells a row apart across reads: the code and its kind; 0 for none. */
 uint32_t code_key(const UnitResult& result, int row);
 
+/* What a unit keeps of one of its own codes (19 06 extended data, 19 04
+ * snapshots), in the layout BMW's units share: extended data records 01 (a
+ * condition byte), 02 (how often it occurred, stopping at 255), 03 (a
+ * healing counter), 91 and 93 (OBD); snapshot identifiers 1700 (mileage, 3
+ * bytes, km), 1701 (time, 4), 1702 (its OBD code, 3), 1731 (fault class, 1),
+ * 1750 (1), 1751 (3), 1768 (4), 1769 (6), each record's own ones after them.
+ * -1: not given. */
+struct CodeDetails {
+  enum State { kNone, kReading, kRead, kFailed };
+  State state;
+  unsigned unit;
+  uint32_t dtc;
+  int occurrences, healing, fault_class;
+  long km_first, km_last;  // the lowest and highest mileage of its snapshots
+  uint32_t sae;            // 1702 as given (0: none)
+};
+void clear_details(CodeDetails* details);
+/* 59 06 <code> <status> then records; false when it is not that code's. */
+bool parse_extended(const uint8_t* answer, size_t size, CodeDetails* details);
+/* 59 04 <code> <status> then records (number, identifier count, then each
+ * identifier and its value); false when it is not that code's. `*complete`:
+ * every record was read (an identifier of the unit's own stops the reading,
+ * since only it knows its length). */
+bool parse_snapshot(const uint8_t* answer, size_t size, CodeDetails* details, bool* complete);
+/* The OBD code in a snapshot's 1702, or 0. */
+uint16_t sae_code(uint32_t value);
+
 /* A code's own page: its title ("DME - 120308"), state, a line saying what it
- * is, then what its status bits and, for an OBD code, its likeliest causes
- * say, a row each. */
-enum { kPageLines = 8, kLineMax = 120 };
+ * is, then what the unit keeps of it (`details`, when about this code), what
+ * its status bits and, for an OBD code, its likeliest causes say, a row each. */
+enum { kPageLines = 12, kLineMax = 120 };
 struct CodePage {
   char title[48];
   char state[40];
@@ -106,7 +133,8 @@ struct CodePage {
   char line[kPageLines][kLineMax];
 };
 /* False when there is no code at `row`. */
-bool code_page(const Unit& unit, const UnitResult& result, int row, CodePage* out);
+bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDetails* details,
+               CodePage* out);
 /* A code in one line, for the phone: "120308 active, warning light on" or
  * "P0301 OBD stored: Cylinder 1 Misfire Detected"; `causes` the OBD code's
  * likeliest causes ("Likely: ...; ..."), "" when none. */

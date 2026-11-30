@@ -21,8 +21,9 @@ Layout layout(int width, int height) {
   return l;
 }
 
-Screen::Screen(const UnitResult* results, int width, int height)
+Screen::Screen(const UnitResult* results, const CodeDetails* details, int width, int height)
     : results_(results),
+      details_(details),
       layout_(layout(width, height)),
       page_(kList),
       focus_(0),
@@ -48,7 +49,9 @@ int Screen::items() const {
       return 2 + code_rows();
     case kCode: {
       CodePage code;
-      return code_page(kUnits[unit_], results_[unit_], code_, &code) && code.lines ? code.lines : 1;
+      return code_page(kUnits[unit_], results_[unit_], code_, details_, &code) && code.lines
+                 ? code.lines
+                 : 1;
     }
     case kConfirm:
       break;

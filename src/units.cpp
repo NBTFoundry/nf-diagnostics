@@ -296,7 +296,178 @@ uint32_t code_key(const UnitResult& result, int row) {
   }
 }
 
-bool code_page(const Unit& unit, const UnitResult& result, int row, CodePage* out) {
+void clear_details(CodeDetails* details) {
+  memset(details, 0, sizeof(*details));
+  details->occurrences = details->healing = details->fault_class = -1;
+  details->km_first = details->km_last = -1;
+}
+
+namespace {
+
+/* The length of an extended data record's value, or 0 when unknown. */
+size_t extended_length(uint8_t record) {
+  switch (record) {
+    case 0x01:  // condition byte
+    case 0x02:  // occurrences
+    case 0x03:  // healing counter
+      return 1;
+    case 0x91:
+      return 4;
+    case 0x93:
+      return 2;
+    default:
+      return 0;
+  }
+}
+
+/* The length of a snapshot identifier's value, or 0 when it is the unit's own. */
+size_t snapshot_length(uint16_t id) {
+  switch (id) {
+    case 0x1731:  // fault class
+    case 0x1750:
+      return 1;
+    case 0x1700:  // mileage
+    case 0x1702:  // OBD code
+    case 0x1751:
+      return 3;
+    case 0x1701:  // time
+    case 0x1768:
+      return 4;
+    case 0x1769:
+      return 6;
+    default:
+      return 0;
+  }
+}
+
+uint32_t be(const uint8_t* p, size_t n) {
+  uint32_t value = 0;
+  for (size_t i = 0; i < n; ++i) value = value << 8 | p[i];
+  return value;
+}
+
+/* The same code's answer to 19 <report>: its records start at 6. */
+bool same_code(const uint8_t* answer, size_t size, uint8_t report, const CodeDetails& details) {
+  return answer && size >= 6 && answer[0] == 0x59 && answer[1] == report &&
+         be(answer + 2, 3) == (details.dtc & 0xFFFFFFu);
+}
+
+/* "46,816". */
+void format_km(long km, char* out, size_t size) {
+  if (km >= 1000000) {
+    snprintf(out, size, "%ld,%03ld,%03ld", km / 1000000, km / 1000 % 1000, km % 1000);
+  } else if (km >= 1000) {
+    snprintf(out, size, "%ld,%03ld", km / 1000, km % 1000);
+  } else {
+    snprintf(out, size, "%ld", km);
+  }
+}
+
+/* The likeliest causes of `entry`, a row each. */
+void add_causes(CodePage* out, const ObdEntry* entry) {
+  for (const char* cause = entry ? obd_causes(*entry) : ""; *cause;) {
+    const size_t length = strcspn(cause, "\n");
+    char line[kLineMax];
+    put(line, sizeof(line), "Likely cause: %.*s", static_cast<int>(length), cause);
+    add_line(out, line);
+    cause += length + (cause[length] ? 1 : 0);
+  }
+}
+
+/* What the unit keeps of its code; its OBD code, when it has one with a
+ * text, describes it in `out->info`. */
+void add_details(CodePage* out, const CodeDetails& details) {
+  char line[kLineMax], first[32], last[32];
+  if (details.state == CodeDetails::kReading) add_line(out, "Reading what the unit keeps of it...");
+  if (details.state != CodeDetails::kRead) return;
+  if (details.occurrences >= 0) {
+    put(line, sizeof(line),
+        details.occurrences >= 255 ? "Seen %d times or more."
+        : details.occurrences == 1 ? "Seen %d time."
+                                   : "Seen %d times.",
+        details.occurrences);
+    add_line(out, line);
+  }
+  format_km(details.km_first, first, sizeof(first));
+  format_km(details.km_last, last, sizeof(last));
+  if (details.km_first >= 0 && details.km_last > details.km_first) {
+    put(line, sizeof(line), "First seen at %s km, last at %s km.", first, last);
+    add_line(out, line);
+  } else if (details.km_first >= 0) {
+    put(line, sizeof(line), "Seen at %s km.", first);
+    add_line(out, line);
+  }
+  if (details.fault_class == 1) add_line(out, "BMW: have it checked at the next service.");
+  if (details.fault_class == 2) add_line(out, "BMW: have it checked at the next stop.");
+  if (details.fault_class == 4) add_line(out, "BMW: have it checked at once.");
+  const uint16_t obd = sae_code(details.sae);
+  if (obd) {
+    char code[6];
+    format_obd(obd, code);
+    const ObdEntry* entry = obd_lookup(obd);
+    if (entry) {
+      put(out->info, sizeof(out->info), "%s (OBD %s)", obd_title(*entry), code);
+      add_causes(out, entry);
+    } else {
+      put(line, sizeof(line), "OBD code %s.", code);
+      add_line(out, line);
+    }
+  }
+}
+
+}  // namespace
+
+bool parse_extended(const uint8_t* answer, size_t size, CodeDetails* details) {
+  if (!same_code(answer, size, 0x06, *details)) return false;
+  for (size_t at = 6; at < size;) {
+    const uint8_t record = answer[at];
+    const size_t length = extended_length(record);
+    if (!length || at + 1 + length > size) break;
+    if (record == 0x02) details->occurrences = answer[at + 1];
+    if (record == 0x03) details->healing = answer[at + 1];
+    at += 1 + length;
+  }
+  return true;
+}
+
+bool parse_snapshot(const uint8_t* answer, size_t size, CodeDetails* details, bool* complete) {
+  *complete = false;
+  if (!same_code(answer, size, 0x04, *details)) return false;
+  size_t at = 6;
+  while (at + 2 <= size) {
+    const unsigned ids = answer[at + 1];
+    at += 2;  // the record's number and its identifier count
+    for (unsigned n = 0; n < ids; ++n) {
+      if (at + 2 > size) return true;
+      const uint16_t id = static_cast<uint16_t>(answer[at] << 8 | answer[at + 1]);
+      const size_t length = snapshot_length(id);
+      if (!length || at + 2 + length > size) return true;  // the unit's own: its length unknown
+      const uint32_t value = be(answer + at + 2, length);
+      if (id == 0x1700 && value != 0xFFFFFFu) {
+        const long km = static_cast<long>(value);
+        if (details->km_first < 0 || km < details->km_first) details->km_first = km;
+        if (km > details->km_last) details->km_last = km;
+      }
+      if (id == 0x1702 && value && value != 0xFFFFFFu && !details->sae) details->sae = value;
+      if (id == 0x1731 && value != 0xFF && static_cast<int>(value) > details->fault_class) {
+        details->fault_class = static_cast<int>(value);
+      }
+      at += 2 + length;
+    }
+  }
+  *complete = at == size;
+  return true;
+}
+
+uint16_t sae_code(uint32_t value) {
+  // Its OBD code in two bytes; with a failure type byte after it when the
+  // top byte is used.
+  if (!value || value == 0xFFFFFFu) return 0;
+  return static_cast<uint16_t>(value & 0xFF0000u ? value >> 8 : value);
+}
+
+bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDetails* details,
+               CodePage* out) {
   size_t i = 0;
   const CodeRow kind = code_row(result, row, &i);
   out->lines = 0;
@@ -308,6 +479,10 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, CodePage* ou
     snprintf(out->state, sizeof(out->state), "%s", code_state(status));
     put(out->info, sizeof(out->info), "A BMW code, not described here: search for \"BMW %s %s\".",
         unit.name, code);
+    if (details && details->unit == static_cast<unsigned>(&unit - kUnits) &&
+        details->dtc == result.codes[i].dtc) {
+      add_details(out, *details);
+    }
     if (status & kTestFailed) {
       add_line(out, "Failing now.");
       if (status & kConfirmed) add_line(out, "Confirmed: kept in the unit's memory.");
@@ -350,13 +525,7 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, CodePage* ou
   if (obd.kinds & kObdPermanent) {
     add_line(out, "Permanent: clearing keeps it until the unit sees the repair work.");
   }
-  for (const char* cause = entry ? obd_causes(*entry) : ""; *cause;) {
-    const size_t length = strcspn(cause, "\n");
-    char line[kLineMax];
-    put(line, sizeof(line), "Likely cause: %.*s", static_cast<int>(length), cause);
-    add_line(out, line);
-    cause += length + (cause[length] ? 1 : 0);
-  }
+  add_causes(out, entry);
   if (entry && entry->mil) add_line(out, "Usually turns the engine warning light on.");
   return true;
 }

@@ -45,6 +45,7 @@ Scanner::Scanner()
   pthread_mutex_init(&mutex_, NULL);
   pthread_cond_init(&wake_, NULL);
   memset(results_, 0, sizeof(results_));
+  clear_details(&details_);
 }
 
 Scanner::~Scanner() {
@@ -111,6 +112,14 @@ void Scanner::clear(unsigned unit) {
 }
 
 void Scanner::details(unsigned unit, uint32_t dtc) {
+  if (!running_ || unit >= kUnitCount) return;
+  pthread_mutex_lock(&mutex_);
+  clear_details(&details_);
+  details_.state = CodeDetails::kReading;
+  details_.unit = unit;
+  details_.dtc = dtc & 0xFFFFFFu;
+  ++version_;
+  pthread_mutex_unlock(&mutex_);
   push(kDetails, unit, false, dtc & 0xFFFFFFu);
 }
 
@@ -136,7 +145,7 @@ void Scanner::loop() {
 void Scanner::run(const Job& job) {
   const Unit& unit = kUnits[job.unit];
   if (job.kind == kDetails) {
-    log_details(unit, job.dtc);
+    read_details(job.unit, job.dtc);
     return;
   }
   UnitResult result;
@@ -211,31 +220,66 @@ void Scanner::read_obd(const Unit& unit, UnitResult* result) {
   nbt::app::log_info("%s: OBD: %u codes", unit.name, static_cast<unsigned>(result->obd_count));
 }
 
-void Scanner::log_details(const Unit& unit, uint32_t dtc) {
-  // 19 06: extended data (counters); 19 04: snapshots (conditions when it set).
-  static const uint8_t kReports[] = {0x06, 0x04};
-  for (unsigned r = 0; r < sizeof(kReports); ++r) {
-    const uint8_t uds[6] = {0x19,
-                            kReports[r],
-                            static_cast<uint8_t>(dtc >> 16),
-                            static_cast<uint8_t>(dtc >> 8),
-                            static_cast<uint8_t>(dtc),
-                            0xFF};
-    uint8_t answer[1024];
-    size_t size = 0;
-    const nbt::app::Diag::Status status =
-        diag_.request(unit.address, uds, sizeof(uds), answer, sizeof(answer), &size, 3000);
-    nbt::app::log_info("%s: %06X 19 %02X: status %d, %u bytes", unit.name,
-                       static_cast<unsigned>(dtc), kReports[r], static_cast<int>(status),
-                       static_cast<unsigned>(size));
-    for (size_t at = 0; status == nbt::app::Diag::kOk && at < size; at += 64) {
-      char hex[2 * 64 + 1];
-      const size_t n = size - at < 64 ? size - at : 64;
-      for (size_t i = 0; i < n; ++i) snprintf(hex + 2 * i, 3, "%02X", answer[at + i]);
-      nbt::app::log_info("%s: %06X 19 %02X +%u: %s", unit.name, static_cast<unsigned>(dtc),
-                         kReports[r], static_cast<unsigned>(at), hex);
+bool Scanner::ask_details(const Unit& unit, uint32_t dtc, uint8_t report, uint8_t record,
+                          uint8_t* answer, size_t capacity, size_t* size) {
+  const uint8_t uds[6] = {0x19,
+                          report,
+                          static_cast<uint8_t>(dtc >> 16),
+                          static_cast<uint8_t>(dtc >> 8),
+                          static_cast<uint8_t>(dtc),
+                          record};
+  *size = 0;
+  const nbt::app::Diag::Status status =
+      diag_.request(unit.address, uds, sizeof(uds), answer, capacity, size, 3000);
+  nbt::app::log_info("%s: %06X 19 %02X %02X: status %d, %u bytes", unit.name,
+                     static_cast<unsigned>(dtc), report, record, static_cast<int>(status),
+                     static_cast<unsigned>(*size));
+  for (size_t at = 0; status == nbt::app::Diag::kOk && at < *size; at += 64) {
+    char hex[2 * 64 + 1];
+    const size_t n = *size - at < 64 ? *size - at : 64;
+    for (size_t i = 0; i < n; ++i) snprintf(hex + 2 * i, 3, "%02X", answer[at + i]);
+    nbt::app::log_info("%s: %06X 19 %02X +%u: %s", unit.name, static_cast<unsigned>(dtc), report,
+                       static_cast<unsigned>(at), hex);
+  }
+  return status == nbt::app::Diag::kOk && *size;
+}
+
+void Scanner::read_details(unsigned index, uint32_t dtc) {
+  const Unit& unit = kUnits[index];
+  CodeDetails details;
+  clear_details(&details);
+  details.unit = index;
+  details.dtc = dtc;
+  uint8_t answer[1024];
+  size_t size = 0;
+  bool any = false;
+  // How often (extended data), then the conditions when it set (snapshots).
+  if (ask_details(unit, dtc, 0x06, 0xFF, answer, sizeof(answer), &size)) {
+    any = parse_extended(answer, size, &details) || any;
+  }
+  bool complete = false;
+  if (ask_details(unit, dtc, 0x04, 0xFF, answer, sizeof(answer), &size)) {
+    any = parse_snapshot(answer, size, &details, &complete) || any;
+  }
+  // An identifier of the unit's own hides the records after it: each record
+  // alone then, until the unit has no more.
+  for (uint8_t record = 1; any && !complete && record <= 8; ++record) {
+    bool whole = false;
+    if (!ask_details(unit, dtc, 0x04, record, answer, sizeof(answer), &size) ||
+        !parse_snapshot(answer, size, &details, &whole)) {
+      break;
     }
   }
+  details.state = any ? CodeDetails::kRead : CodeDetails::kFailed;
+  nbt::app::log_info("%s: %06X: seen %d, km %ld-%ld, class %d, OBD %06X", unit.name,
+                     static_cast<unsigned>(dtc), details.occurrences, details.km_first,
+                     details.km_last, details.fault_class, static_cast<unsigned>(details.sae));
+  pthread_mutex_lock(&mutex_);
+  if (details_.unit == index && details_.dtc == dtc) {  // still the code asked for
+    details_ = details;
+    ++version_;
+  }
+  pthread_mutex_unlock(&mutex_);
 }
 
 void Scanner::set(unsigned unit, const UnitResult& result) {
@@ -255,9 +299,10 @@ void Scanner::set(unsigned unit, const UnitResult& result) {
   pthread_mutex_unlock(&mutex_);
 }
 
-uint64_t Scanner::snapshot(UnitResult out[kUnitCount]) {
+uint64_t Scanner::snapshot(UnitResult out[kUnitCount], CodeDetails* details) {
   pthread_mutex_lock(&mutex_);
   memcpy(out, results_, sizeof(results_));
+  if (details) *details = details_;
   const uint64_t version = version_;
   pthread_mutex_unlock(&mutex_);
   return version;

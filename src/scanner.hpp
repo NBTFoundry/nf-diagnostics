@@ -27,13 +27,13 @@ class Scanner {
   void read(unsigned unit);
   /* Clears every code of `unit`, then reads it again. */
   void clear(unsigned unit);
-  /* Asks `unit` what it keeps of code `dtc` (19 04 and 19 06: when, how
-   * often) and logs the answers; BMW lays them out per unit, so nothing on
-   * screen reads them yet. */
+  /* Asks `unit` what it keeps of code `dtc` (19 06 and 19 04: how often,
+   * at which mileage, its OBD code); the answers are logged too. */
   void details(unsigned unit, uint32_t dtc);
 
-  /* The results; the returned number grows with every change. */
-  uint64_t snapshot(UnitResult out[kUnitCount]);
+  /* The results and the last code's details; the returned number grows with
+   * every change. */
+  uint64_t snapshot(UnitResult out[kUnitCount], CodeDetails* details = NULL);
   bool busy();
 
  private:
@@ -54,7 +54,10 @@ class Scanner {
   void run(const Job& job);
   /* The OBD codes of `unit` into `result`: stored, pending, permanent. */
   void read_obd(const Unit& unit, UnitResult* result);
-  void log_details(const Unit& unit, uint32_t dtc);
+  void read_details(unsigned unit, uint32_t dtc);
+  /* 19 <report> <dtc> <record> into `answer` (logged); false without an answer. */
+  bool ask_details(const Unit& unit, uint32_t dtc, uint8_t report, uint8_t record, uint8_t* answer,
+                   size_t capacity, size_t* size);
   void set(unsigned unit, const UnitResult& result);
 
   nbt::app::Diag diag_;
@@ -66,6 +69,7 @@ class Scanner {
   Job queue_[kQueue];
   unsigned head_, count_;
   UnitResult results_[kUnitCount];
+  CodeDetails details_;
   uint64_t version_;
 };
 

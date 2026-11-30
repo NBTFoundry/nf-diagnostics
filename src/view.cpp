@@ -241,7 +241,8 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
     }
     case Screen::kCode: {
       CodePage code;
-      if (!code_page(kUnits[screen.unit()], results[screen.unit()], screen.code(), &code)) {
+      if (!code_page(kUnits[screen.unit()], results[screen.unit()], screen.code(), screen.details(),
+                     &code)) {
         page(c_, screen.where(), root, "Diagnostics", NULL, "");  // settle() leaves it
         break;
       }

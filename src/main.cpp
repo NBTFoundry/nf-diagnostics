@@ -122,12 +122,14 @@ int main(int argc, char** argv) {
   // LVGL, the screen and one frame: also in a health check, off screen, so
   // the check covers them.
   UnitResult results[diagnostics::kUnitCount];
-  uint64_t version = scanner.snapshot(results);
+  diagnostics::CodeDetails details;
+  diagnostics::clear_details(&details);
+  uint64_t version = scanner.snapshot(results, &details);
   diagnostics::install_lvgl_log();
   lv_init();
   lv_tick_set_cb(&tick_ms);
   diagnostics::DisplayGl display;
-  Screen screen(results, width, height);
+  Screen screen(results, &details, width, height);
   diagnostics::View view(diagnostics::palette(getenv("NBT_THEME")));
   if (!display.init(width, height, user)) {
     nbt::app::log_info("the screen could not be built (%dx%d)", width, height);
@@ -153,7 +155,7 @@ int main(int argc, char** argv) {
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
     input.now = now;
-    version = scanner.snapshot(results);
+    version = scanner.snapshot(results, &details);
     screen.settle();
     pointer.poll(lifecycle.touch_fd(), width, height, &on_touch, &input);
     if (lifecycle.controller_fd() >= 0) {
@@ -178,7 +180,7 @@ int main(int argc, char** argv) {
       lifecycle.request_stop();
     }
 
-    version = scanner.snapshot(results);
+    version = scanner.snapshot(results, &details);
     screen.settle();
     const bool busy = scanner.busy();
     unsigned unit = 0;

@@ -42,9 +42,12 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 | BDC | 0x40 | body (FEM or BDC) |
 
 - **Codes:** six hex digits, as BMW's tools print them, with their state
-  (active, stored, pending). Choose one for what its status says: failing
-  now or before, confirmed, warning light, tested since the last clear. BMW's
-  own codes have no description here: the page names the search to make.
+  (active, stored, pending). Choose one for what the unit keeps of it: how
+  often it occurred, its first and last mileage, BMW's urgency (next service,
+  next stop, at once) and its OBD code, whose description and likely causes
+  then describe it; then what its status says (failing now, confirmed,
+  warning light, tested since the last clear). Without an OBD code, the page
+  names the search to make.
 - **OBD codes** (engine, second engine, gearbox): P0301 and the like,
   stored, pending or permanent, each with its title and likeliest causes
   ([OBDex](https://github.com/foerbsnavi/OBDex), CC0, 9,533 generic codes).

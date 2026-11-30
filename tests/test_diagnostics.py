@@ -176,6 +176,24 @@ class FakeDiagnostics(threading.Thread):
         self.route = True  # False: no gateway reached
         self.via = 1  # 2: through the head unit's MOST link
 
+    # A fault's two snapshots in BMW's layout: mileage 45,120 then 46,816 km,
+    # time, OBD code P0301 (with a failure type byte), fault class 2, then an
+    # identifier of the unit's own (4001, one byte), whose length only the
+    # unit knows.
+    SNAPSHOTS = {1: "01" "05" "1700" "00b040" "1701" "00001000" "1702" "030100" "1731" "02" "4001" "07",
+                 2: "02" "05" "1700" "00b6e0" "1701" "00002000" "1702" "030100" "1731" "02" "4001" "07"}
+
+    def details(self, report, dtc, record):
+        """19 06 (occurrences 5, healing counter 40) and 19 04 of any code."""
+        head = bytes([0x59, report]) + dtc + b"\x09"
+        if report == 0x06:
+            return head + bytes.fromhex("010102050328")
+        if record == 0xFF:
+            return head + b"".join(bytes.fromhex(s) for s in self.SNAPSHOTS.values())
+        if record in self.SNAPSHOTS:
+            return head + bytes.fromhex(self.SNAPSHOTS[record])
+        return bytes([0x7F, 0x19, 0x31])
+
     def run(self):
         while True:
             try:
@@ -208,7 +226,7 @@ class FakeDiagnostics(threading.Thread):
             elif len(uds) == 1 and ecu in self.obd:
                 status, answer = 0, bytes([uds[0] + 0x40, 0])  # none of that kind
             elif ecu in self.codes and len(uds) == 6 and uds[:2] in (b"\x19\x06", b"\x19\x04"):
-                status, answer = 0, bytes([0x59, uds[1]]) + uds[2:5] + b"\x09\x01\x05"
+                status, answer = 0, self.details(uds[1], uds[2:5], uds[5])
             self.sock.send(struct.pack("<BBHBB", 0x81, ecu, rid, status, self.via) + answer)
 
 
@@ -326,17 +344,20 @@ class FaultCodesTest(unittest.TestCase):
         app.wait(r"DME: OBD: 3 codes")
         mine.send(controller_state(4, 0, 3))  # Read again, Clear codes, then the first code
         mine.send(controller_state(5, PUSH, 3))
-        # What the unit keeps of the code goes to the log.
-        app.wait(r"DME: 120308 19 06: status 0, 8 bytes")
-        app.wait(r"DME: 120308 19 06 \+0: 5906120308090105")
-        app.wait(r"DME: 120308 19 04: status 0, 8 bytes")
+        # What the unit keeps of the code: logged as it comes, then read.
+        app.wait(r"DME: 120308 19 06 FF: status 0, 12 bytes")
+        app.wait(r"DME: 120308 19 06 \+0: 590612030809010102050328")
+        app.wait(r"DME: 120308 19 04 FF: status 0, 54 bytes")
+        # 4001 is the unit's own: each record then alone, until the unit has no more.
+        app.wait(r"DME: 120308 19 04 03: status 0, 3 bytes")
+        app.wait(r"DME: 120308: seen 5, km 45120-46816, class 2, OBD 030100")
         mine.send(controller_state(6, 0, 3))
         mine.send(controller_state(7, BACK, 3))
         mine.send(controller_state(8, 0, 3))  # back to the unit
         mine.send(controller_state(9, 0, 6))  # down to an OBD code: no request
         mine.send(controller_state(10, PUSH, 6))
         time.sleep(0.5)
-        self.assertEqual(sum(1 for _, uds in self.car.asked if uds[:2] in (b"\x19\x04", b"\x19\x06")), 2)
+        self.assertEqual(sum(1 for _, uds in self.car.asked if uds[:2] in (b"\x19\x04", b"\x19\x06")), 5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_an_older_manager_refuses_obd_codes(self):
