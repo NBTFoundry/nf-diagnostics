@@ -65,9 +65,12 @@ size_t parse_codes(const uint8_t* data, size_t size, Code* out, size_t max, size
 void format_code(uint32_t dtc, char out[7]);
 /* "active" (failing now), "pending" or "stored". */
 const char* code_state(uint8_t status);
-/* What a code's status adds to its state: "warning light on", "failed this
- * drive", "" when nothing. */
-void code_note(uint8_t status, char* out, size_t size);
+/* A code of BMW's network fault area (0xC90000-0xEFFFFF in every unit): a
+ * signal or message from another unit missing or invalid, a bus off. */
+bool network_code(uint32_t dtc);
+/* What a code adds to its state: "network fault", "warning light on",
+ * "failed this drive", "" when nothing. */
+void code_note(const Code& code, char* out, size_t size);
 /* A short summary: "3 codes", "no codes", "not read", "reading...". */
 void summary(const UnitResult& result, char* out, size_t size);
 /* The car as a whole: "3 fault codes in 2 units.", "No fault codes.", "No

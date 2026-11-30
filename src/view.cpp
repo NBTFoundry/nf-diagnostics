@@ -285,7 +285,7 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
     switch (code_row(result, i, &at)) {
       case kCodeRow:
         format_code(result.codes[at].dtc, code);
-        code_note(result.codes[at].status, note, sizeof(note));
+        code_note(result.codes[at], note, sizeof(note));
         rows.add(2 + i, false, code, note, code_state(result.codes[at].status),
                  (result.codes[at].status & 0x01) != 0);
         break;

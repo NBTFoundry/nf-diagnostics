@@ -82,10 +82,18 @@ const char* code_state(uint8_t status) {
   return status & kTestFailed ? "active" : status & kConfirmed ? "stored" : "pending";
 }
 
-void code_note(uint8_t status, char* out, size_t size) {
-  const bool earlier = (status & kFailedThisCycle) && !(status & kTestFailed);
-  snprintf(out, size, "%s%s%s", status & kWarningLight ? "warning light on" : "",
-           status & kWarningLight && earlier ? ", " : "", earlier ? "failed this drive" : "");
+bool network_code(uint32_t dtc) {
+  return dtc >= 0xC90000u && dtc <= 0xEFFFFFu;
+}
+
+void code_note(const Code& code, char* out, size_t size) {
+  const uint8_t status = code.status;
+  out[0] = 0;
+  if (network_code(code.dtc)) append(out, size, "network fault");
+  if (status & kWarningLight) append(out, size, out[0] ? ", warning light on" : "warning light on");
+  if ((status & kFailedThisCycle) && !(status & kTestFailed)) {
+    append(out, size, out[0] ? ", failed this drive" : "failed this drive");
+  }
 }
 
 void summary(const UnitResult& result, char* out, size_t size) {
@@ -477,8 +485,17 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
     format_code(result.codes[i].dtc, code);
     snprintf(out->title, sizeof(out->title), "%s - %s", unit.name, code);
     snprintf(out->state, sizeof(out->state), "%s", code_state(status));
-    put(out->info, sizeof(out->info), "A BMW code, not described here: search for \"BMW %s %s\".",
-        unit.name, code);
+    if (network_code(result.codes[i].dtc)) {
+      put(out->info, sizeof(out->info),
+          "Network fault: a signal from another unit was missing or invalid.");
+      add_line(out, "Often follows another unit's fault or low battery voltage.");
+      char search[kLineMax];
+      put(search, sizeof(search), "Its exact signal: search for \"BMW %s %s\".", unit.name, code);
+      add_line(out, search);
+    } else {
+      put(out->info, sizeof(out->info), "A BMW code, not described here: search for \"BMW %s %s\".",
+          unit.name, code);
+    }
     if (details && details->unit == static_cast<unsigned>(&unit - kUnits) &&
         details->dtc == result.codes[i].dtc) {
       add_details(out, *details);
@@ -538,7 +555,7 @@ void code_text(const UnitResult& result, int row, char* out, size_t size, char* 
   switch (code_row(result, row, &i)) {
     case kCodeRow:
       format_code(result.codes[i].dtc, code);
-      code_note(result.codes[i].status, note, sizeof(note));
+      code_note(result.codes[i], note, sizeof(note));
       snprintf(out, size, "%s %s%s%s", code, code_state(result.codes[i].status),
                note[0] ? ", " : "", note);
       return;

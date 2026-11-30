@@ -469,6 +469,9 @@ class FaultCodesTest(unittest.TestCase):
         self.tap("back")
         self.wait_page("DME (engine): P0420 OBD\n")
         self.wait_page("2 fault codes in 2 units.")
+        # A code of BMW's network fault area says so.
+        self.tap("show4")
+        self.wait_page("D35A20 pending, network fault\n")
         clears = [uds for ecu, uds in self.car.asked if uds[:1] == b"\x14"]
         self.assertEqual(len(clears), 2)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
