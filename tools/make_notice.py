@@ -7,8 +7,8 @@ Ours (MPL-2.0), the third-party notices of the NBT App SDK it links
 runtime links statically (NBT_TOOLCHAIN, default the SDK's installed
 release), and LVGL with its built-in fonts (third_party/lvgl), read from the
 submodule's own files, never retyped. Run again (`make notice`) when a dependency, the SDK or
-the toolchain changes; with --check (`make test`), fails when the file is out
-of date.
+the toolchain changes, and after tools/make_obd_text.py; with --check
+(`make test`), fails when the file is out of date.
 """
 import os
 from pathlib import Path
@@ -51,6 +51,15 @@ def lvgl_parts(lvgl: Path):
     ]
 
 
+def obdex_commit() -> str:
+    """The OBDex commit tools/make_obd_text.py read, from its output's header."""
+    head = (ROOT / "src/generated/obd_text.cpp").read_text(errors="replace")[:400]
+    found = re.search(r"from OBDex ([0-9a-f]{40})", head)
+    if not found:
+        sys.exit("src/generated/obd_text.cpp names no OBDex commit")
+    return "commit " + found.group(1)
+
+
 def main():
     runtime = toolchain() / "share/licenses/picolibc"
     if not runtime.is_dir():
@@ -63,6 +72,10 @@ def main():
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
         *lvgl_parts(ROOT / "third_party/lvgl"),
+        "OBD-II code titles and likeliest causes (src/generated/obd_text.cpp), from OBDex\n"
+        "https://github.com/foerbsnavi/OBDex, " + obdex_commit() + "\n"
+        "Data dedicated to the public domain by its contributors (CC0-1.0); its descriptions are\n"
+        "their own words, not SAE J2012's text.\n\n" + (ROOT / "LICENSES/CC0-1.0.txt").read_text(),
         sdk_notices,
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "
         "(https://github.com/picolibc/picolibc)\n\n"

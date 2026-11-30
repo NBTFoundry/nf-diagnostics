@@ -42,8 +42,14 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 | BDC | 0x40 | body (FEM or BDC) |
 
 - **Codes:** six hex digits, as BMW's tools print them, with their state
-  (active, stored, pending). No descriptions: search a code with the car's
-  model.
+  (active, stored, pending). Choose one for what its status says: failing
+  now or before, confirmed, warning light, tested since the last clear. BMW's
+  own codes have no description here: the page names the search to make.
+- **OBD codes** (engine, second engine, gearbox): P0301 and the like,
+  stored, pending or permanent, each with its title and likeliest causes
+  ([OBDex](https://github.com/foerbsnavi/OBDex), CC0, 9,533 generic codes).
+  Needs NBT Manager with bridge 1.13; a permanent code stays after a clear
+  until the unit sees the repair work.
 - **No answer:** a unit this car does not have, or the ignition is off: the
   engine, gearbox and chassis units sleep then, while the body controller
   still answers. The screen says so when the engine computer is silent.
@@ -65,7 +71,7 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 | Quit from anywhere | BACK, long hold | Escape |
 
 **Phone:** NBT Manager app › Car › Diagnostics › Phone page: every unit's
-codes, Read all units, Clear (asked twice).
+codes, Read all units; a unit's codes explained, and Clear (asked twice).
 
 ## Build
 
@@ -127,6 +133,7 @@ make APP_KEY=~/.nbt/diagnostics-key.pem package
 | `src/display_gl.*`, `src/lv_conf.h` | LVGL's buffer in the SDK's window; LVGL's configuration |
 | `src/scanner.*`, `src/units.*` | The requests, on their own thread; the units, codes and texts |
 | `src/phone_page.*` | The page in the phone app |
+| `src/obd.*`, `src/generated/obd_text.cpp` | OBD codes: parsing, and their texts (written by `tools/make_obd_text.py` from an OBDex checkout; then `make notice`) |
 
 ## The form
 

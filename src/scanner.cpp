@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "scanner.hpp"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "nbt/app/log.hpp"
@@ -26,6 +27,9 @@ UnitResult::State state_of(nbt::app::Diag::Status status) {
   }
 }
 
+// An OBD request: the engine answers at once or not at all.
+const unsigned kObdTimeoutMs = 1500;
+
 }  // namespace
 
 Scanner::Scanner()
@@ -33,6 +37,7 @@ Scanner::Scanner()
       running_(false),
       quit_(false),
       working_(false),
+      obd_refused_(false),
       queue_(),
       head_(0),
       count_(0),
@@ -72,18 +77,21 @@ void* Scanner::thread_main(void* self) {
   return NULL;
 }
 
-void Scanner::push(Kind kind, unsigned unit, bool after_clear) {
+void Scanner::push(Kind kind, unsigned unit, bool after_clear, uint32_t dtc) {
   if (!running_ || unit >= kUnitCount) return;
   pthread_mutex_lock(&mutex_);
   bool queued = false;
   for (unsigned i = 0; i < count_; ++i) {
     const Job& job = queue_[(head_ + i) % kQueue];
-    queued = queued || (job.kind == kind && job.unit == unit && job.after_clear == after_clear);
+    queued = queued || (job.kind == kind && job.unit == unit && job.after_clear == after_clear &&
+                        job.dtc == dtc);
   }
   if (!queued && count_ < kQueue) {
-    queue_[(head_ + count_++) % kQueue] = Job{kind, unit, after_clear};
-    results_[unit].state = kind == kRead ? UnitResult::kReading : UnitResult::kClearing;
-    ++version_;
+    queue_[(head_ + count_++) % kQueue] = Job{kind, unit, after_clear, dtc};
+    if (kind != kDetails) {  // the screen shows the unit busy
+      results_[unit].state = kind == kRead ? UnitResult::kReading : UnitResult::kClearing;
+      ++version_;
+    }
     pthread_cond_signal(&wake_);
   }
   pthread_mutex_unlock(&mutex_);
@@ -100,6 +108,10 @@ void Scanner::read(unsigned unit) {
 void Scanner::clear(unsigned unit) {
   push(kClear, unit);
   push(kRead, unit, true);
+}
+
+void Scanner::details(unsigned unit, uint32_t dtc) {
+  push(kDetails, unit, false, dtc & 0xFFFFFFu);
 }
 
 void Scanner::loop() {
@@ -123,6 +135,10 @@ void Scanner::loop() {
 
 void Scanner::run(const Job& job) {
   const Unit& unit = kUnits[job.unit];
+  if (job.kind == kDetails) {
+    log_details(unit, job.dtc);
+    return;
+  }
   UnitResult result;
   memset(&result, 0, sizeof(result));
   if (job.kind == kClear) {
@@ -158,6 +174,7 @@ void Scanner::run(const Job& job) {
   } else {
     result.state = UnitResult::kRead;
     result.count = parse_codes(answer, size, result.codes, kCodesMax, &result.total);
+    if (unit.obd && !obd_refused_) read_obd(unit, &result);
   }
   result.cleared = job.after_clear;
   char text[32];
@@ -166,6 +183,59 @@ void Scanner::run(const Job& job) {
                      static_cast<int>(result.state), static_cast<unsigned>(result.total), text,
                      result.most ? "MOST link" : "gateway");
   set(job.unit, result);
+}
+
+void Scanner::read_obd(const Unit& unit, UnitResult* result) {
+  static const ObdKind kKinds[] = {kObdStored, kObdPending, kObdPermanent};
+  for (unsigned k = 0; k < sizeof(kKinds) / sizeof(kKinds[0]); ++k) {
+    const uint8_t service = obd_service(kKinds[k]);
+    uint8_t answer[256];
+    size_t size = 0;
+    const nbt::app::Diag::Status status =
+        diag_.request(unit.address, &service, 1, answer, sizeof(answer), &size, kObdTimeoutMs);
+    if (status == nbt::app::Diag::kRefused) {
+      obd_refused_ = true;
+      nbt::app::log_info("OBD codes: this NBT Manager does not allow them (bridge 1.13)");
+      return;
+    }
+    const bool ok =
+        status == nbt::app::Diag::kOk &&
+        parse_obd(service, answer, size, kKinds[k], result->obd_codes, &result->obd_count, kObdMax);
+    if (!ok) {
+      nbt::app::log_info("%s: OBD %02X: status %d, answer %02X %02X", unit.name, service,
+                         static_cast<int>(status), size ? answer[0] : 0, size > 2 ? answer[2] : 0);
+      // A unit without OBD answers none of them.
+      if (kKinds[k] == kObdStored) return;
+    }
+  }
+  nbt::app::log_info("%s: OBD: %u codes", unit.name, static_cast<unsigned>(result->obd_count));
+}
+
+void Scanner::log_details(const Unit& unit, uint32_t dtc) {
+  // 19 06: extended data (counters); 19 04: snapshots (conditions when it set).
+  static const uint8_t kReports[] = {0x06, 0x04};
+  for (unsigned r = 0; r < sizeof(kReports); ++r) {
+    const uint8_t uds[6] = {0x19,
+                            kReports[r],
+                            static_cast<uint8_t>(dtc >> 16),
+                            static_cast<uint8_t>(dtc >> 8),
+                            static_cast<uint8_t>(dtc),
+                            0xFF};
+    uint8_t answer[1024];
+    size_t size = 0;
+    const nbt::app::Diag::Status status =
+        diag_.request(unit.address, uds, sizeof(uds), answer, sizeof(answer), &size, 3000);
+    nbt::app::log_info("%s: %06X 19 %02X: status %d, %u bytes", unit.name,
+                       static_cast<unsigned>(dtc), kReports[r], static_cast<int>(status),
+                       static_cast<unsigned>(size));
+    for (size_t at = 0; status == nbt::app::Diag::kOk && at < size; at += 64) {
+      char hex[2 * 64 + 1];
+      const size_t n = size - at < 64 ? size - at : 64;
+      for (size_t i = 0; i < n; ++i) snprintf(hex + 2 * i, 3, "%02X", answer[at + i]);
+      nbt::app::log_info("%s: %06X 19 %02X +%u: %s", unit.name, static_cast<unsigned>(dtc),
+                         kReports[r], static_cast<unsigned>(at), hex);
+    }
+  }
 }
 
 void Scanner::set(unsigned unit, const UnitResult& result) {

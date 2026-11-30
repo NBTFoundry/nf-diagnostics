@@ -36,7 +36,7 @@ Fault codes of the car's main units: engine, gearbox, transfer case, stability c
 Read them on the iDrive screen or the phone, and clear them while the car stands still.
 --text=
 --text
-Codes are shown as BMW's tools print them, without descriptions.
+Each code's state explained; the engine's OBD codes with their description and likely causes.
 --text=
 --text
 Source, licences and notices: https://github.com/NBTFoundry/nf-diagnostics

@@ -38,6 +38,7 @@ struct Input {
   uint64_t now;
   Screen* screen;
   diagnostics::Scanner* scanner;
+  const UnitResult* results;
   bool leave;  // BACK on the list, or a swipe to the right there
 
   void run(Screen::Request request, unsigned unit) {
@@ -45,6 +46,11 @@ struct Input {
     if (request == Screen::kRead) scanner->read(unit);
     if (request == Screen::kClear) scanner->clear(unit);
     if (request == Screen::kClose) leave = true;
+    size_t index = 0;
+    if (request == Screen::kDetails &&
+        diagnostics::code_row(results[unit], screen->code(), &index) == diagnostics::kCodeRow) {
+      scanner->details(unit, results[unit].codes[index].dtc);
+    }
   }
   void push() {
     unsigned unit = 0;
@@ -142,6 +148,7 @@ int main(int argc, char** argv) {
   input.now = 0;
   input.screen = &screen;
   input.scanner = &scanner;
+  input.results = results;
   input.leave = false;
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();

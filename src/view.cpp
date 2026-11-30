@@ -106,19 +106,21 @@ struct Rows {
   }
 
   /* Row `index`: its texts, or NULL when it is not in sight. `fault`: the
-   * right text in the look's warning colour. */
+   * right text in the look's warning colour; `small`: the left text in the
+   * smaller font, for a sentence. */
   void add(int index, bool action, const char* left, const char* second, const char* right,
-           bool fault = false) const {
+           bool fault = false, bool small = false) const {
     if (index < first || index >= first + l.visible) return;
     const bool focused = index == focus;
     const int h = l.row - 4, inset = 18 + c.edge;
     lv_obj_t* body = row_body(c, screen, l.margin / 2, l.list_top + (index - first) * l.row, width,
                               h, focused, action);
     if (!body) return;
-    const int y = (h - lv_font_get_line_height(kRowFont)) / 2;
     const int small_y = (h - lv_font_get_line_height(kTextFont)) / 2;
+    const int y = small ? small_y : (h - lv_font_get_line_height(kRowFont)) / 2;
     const int right_x = width - inset - kRightWidth;
-    label(body, left, kRowFont, !focused && action ? c.action : c.foreground, inset, y,
+    label(body, left, small ? kTextFont : kRowFont, !focused && action ? c.action : c.foreground,
+          inset, y,
           (second  ? kSecond
            : right ? right_x
                    : width - inset) -
@@ -237,6 +239,16 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
       unit(screen, results[screen.unit()]);
       break;
     }
+    case Screen::kCode: {
+      CodePage code;
+      if (!code_page(kUnits[screen.unit()], results[screen.unit()], screen.code(), &code)) {
+        page(c_, screen.where(), root, "Diagnostics", NULL, "");  // settle() leaves it
+        break;
+      }
+      page(c_, screen.where(), root, code.title, code.state, code.info);
+      this->code(screen, code);
+      break;
+    }
     case Screen::kConfirm: {
       const Unit& u = kUnits[screen.unit()];
       snprintf(info, sizeof(info),
@@ -267,18 +279,42 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
   rows.add(1, true, "Clear codes", NULL, NULL);
   const int codes = screen.code_rows();
   for (int i = 0; i < codes; ++i) {
-    if (static_cast<size_t>(i) == result.count) {  // more than it keeps
-      char more[32];
-      snprintf(more, sizeof(more), "and %u more",
-               static_cast<unsigned>(result.total - result.count));
-      rows.add(2 + i, false, more, NULL, NULL);
-      break;
+    size_t at = 0;
+    char code[7], note[40];
+    switch (code_row(result, i, &at)) {
+      case kCodeRow:
+        format_code(result.codes[at].dtc, code);
+        code_note(result.codes[at].status, note, sizeof(note));
+        rows.add(2 + i, false, code, note, code_state(result.codes[at].status),
+                 (result.codes[at].status & 0x01) != 0);
+        break;
+      case kMoreRow: {
+        char more[32];
+        snprintf(more, sizeof(more), "and %u more",
+                 static_cast<unsigned>(result.total - result.count));
+        rows.add(2 + i, false, more, NULL, NULL);
+        break;
+      }
+      case kObdRow: {
+        const ObdCode& obd = result.obd_codes[at];
+        const ObdEntry* entry = obd_lookup(obd.code);
+        char kinds[32], state[40];
+        format_obd(obd.code, code);
+        obd_kinds(obd.kinds, kinds, sizeof(kinds));
+        snprintf(state, sizeof(state), "OBD %s", kinds);
+        rows.add(2 + i, false, code, entry ? obd_title(*entry) : "code of the car's maker", state,
+                 (obd.kinds & (kObdStored | kObdPermanent)) != 0);
+        break;
+      }
+      case kNoRow:
+        break;
     }
-    char code[7];
-    format_code(result.codes[i].dtc, code);
-    rows.add(2 + i, false, code, NULL, code_state(result.codes[i].status),
-             (result.codes[i].status & 0x01) != 0);
   }
+}
+
+void View::code(const Screen& screen, const CodePage& page) const {
+  const Rows rows(c_, screen, lv_screen_active());
+  for (int i = 0; i < page.lines; ++i) rows.add(i, false, page.line[i], NULL, NULL, false, true);
 }
 
 void View::confirm(const Screen& screen) const {

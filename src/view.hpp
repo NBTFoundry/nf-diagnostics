@@ -30,6 +30,7 @@ class View {
   void list(const Screen& screen, const UnitResult* results) const;
   void unit(const Screen& screen, const UnitResult& result) const;
   void confirm(const Screen& screen) const;
+  void code(const Screen& screen, const CodePage& page) const;
 
   const Palette& c_;
   bool drawn_;

@@ -5,16 +5,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "obd.hpp"
+
 namespace diagnostics {
 
 /* The control units it reads: their diagnostic address, short name and
- * what they do. release/package.args lists the same addresses. */
+ * what they do; `obd`: it also reports OBD codes (engine and gearbox).
+ * release/package.args lists the same addresses. */
 struct Unit {
   uint8_t address;
   const char* name;
   const char* role;
+  bool obd;
 };
-enum { kUnitCount = 8, kCodesMax = 48 };
+enum { kUnitCount = 8, kCodesMax = 48, kObdMax = 16 };
 extern const Unit kUnits[kUnitCount];
 
 /* One fault code: its three bytes and its UDS status byte. */
@@ -43,6 +47,9 @@ struct UnitResult {
   bool cleared;  // the last clear went through (the read after it shows what is left)
   size_t count, total;
   Code codes[kCodesMax];
+  // The OBD codes the unit gave too (bridge 1.13 on: none from an older NBT Manager).
+  size_t obd_count;
+  ObdCode obd_codes[kObdMax];
 };
 
 /* The status bits a read asks for and keeps: test failed, pending, confirmed
@@ -58,6 +65,9 @@ size_t parse_codes(const uint8_t* data, size_t size, Code* out, size_t max, size
 void format_code(uint32_t dtc, char out[7]);
 /* "active" (failing now), "pending" or "stored". */
 const char* code_state(uint8_t status);
+/* What a code's status adds to its state: "warning light on", "failed this
+ * drive", "" when nothing. */
+void code_note(uint8_t status, char* out, size_t size);
 /* A short summary: "3 codes", "no codes", "not read", "reading...". */
 void summary(const UnitResult& result, char* out, size_t size);
 /* The car as a whole: "3 fault codes in 2 units.", "No fault codes.", "No
@@ -71,8 +81,37 @@ void advice(const UnitResult* results, char* out, size_t size);
 /* One unit's state in a sentence: "2 fault codes.", "No answer: this car may
  * not have it, or the ignition is off." */
 void explain(const UnitResult& result, char* out, size_t size);
-/* "DME (engine): 120308 active, 2A2A00 stored", cut to `size` with "...". */
+/* "DME (engine): 120308 active, 2A2A00 stored, P0301 OBD", cut to `size`
+ * with "...". */
 void unit_line(const Unit& unit, const UnitResult& result, char* out, size_t size);
+
+/* The rows under a unit's actions: its codes, a row "and 3 more" when it has
+ * more than it keeps, then its OBD codes. */
+enum CodeRow { kNoRow, kCodeRow, kMoreRow, kObdRow };
+int code_rows(const UnitResult& result);
+/* What row `row` (0 = the first code) is; `*index` into codes or obd_codes. */
+CodeRow code_row(const UnitResult& result, int row, size_t* index);
+/* What tells a row apart across reads: the code and its kind; 0 for none. */
+uint32_t code_key(const UnitResult& result, int row);
+
+/* A code's own page: its title ("DME - 120308"), state, a line saying what it
+ * is, then what its status bits and, for an OBD code, its likeliest causes
+ * say, a row each. */
+enum { kPageLines = 8, kLineMax = 120 };
+struct CodePage {
+  char title[48];
+  char state[40];
+  char info[160];
+  int lines;
+  char line[kPageLines][kLineMax];
+};
+/* False when there is no code at `row`. */
+bool code_page(const Unit& unit, const UnitResult& result, int row, CodePage* out);
+/* A code in one line, for the phone: "120308 active, warning light on" or
+ * "P0301 OBD stored: Cylinder 1 Misfire Detected"; `causes` the OBD code's
+ * likeliest causes ("Likely: ...; ..."), "" when none. */
+void code_text(const UnitResult& result, int row, char* out, size_t size, char* causes,
+               size_t causes_size);
 
 }  // namespace diagnostics
 

@@ -24,19 +24,20 @@ struct Layout {
 Layout layout(int width, int height);
 
 /* The iDrive screen's state: the list (Read all, then each unit), a unit
- * (Read again, Clear codes, then its codes) and the question before a clear.
- * The knob moves, a push chooses, BACK goes up a page and leaves from the
- * list. */
+ * (Read again, Clear codes, then its codes), a code (what it means) and the
+ * question before a clear. The knob moves, a push chooses, BACK goes up a
+ * page and leaves from the list. */
 class Screen {
  public:
-  enum Page { kList, kUnit, kConfirm };
-  enum Request { kNothing, kReadAll, kRead, kClear, kClose };
+  enum Page { kList, kUnit, kConfirm, kCode };
+  enum Request { kNothing, kReadAll, kRead, kClear, kClose, kDetails };
 
   /* `results`: kUnitCount of them, kept up to date by the caller. */
   Screen(const UnitResult* results, int width, int height);
 
   void turn(int detents);
-  /* What a push asks for; `*unit` for kRead and kClear. */
+  /* What a push asks for; `*unit` for kRead, kClear and kDetails (then
+   * code() is the code's row). */
   Request push(unsigned* unit);
   /* BACK: up a page; kClose on the list. */
   Request back();
@@ -50,9 +51,10 @@ class Screen {
   /* The first row shown: the list scrolls to keep the focus in sight. */
   int first() const { return first_; }
   int items() const;
-  /* On a unit's page: the codes listed, and one more row when there are more
-   * than it keeps. */
+  /* On a unit's page: its code rows (units.hpp, code_rows). */
   int code_rows() const;
+  /* On a code's page: its row among the unit's codes. */
+  int code() const { return code_; }
   const Layout& where() const { return layout_; }
 
  private:
@@ -64,6 +66,8 @@ class Screen {
   Page page_;
   int focus_, first_;
   unsigned unit_;
+  int code_;
+  uint32_t code_key_;  // what code_ showed: a read that moves it closes the page
   int down_row_, down_x_, down_y_, step_y_;
   bool dragged_;
 };

@@ -6,6 +6,7 @@ The repository's original work is licensed as described in its root README and L
 | Component | Licence | Text |
 | --- | --- | --- |
 | This application (`src/`, `tests/`, `tools/`, build files) | MPL-2.0 | [LICENSE](../LICENSE) |
+| OBD code titles and causes (`src/generated/obd_text.cpp`, from [OBDex](https://github.com/foerbsnavi/OBDex)) | CC0-1.0 | [CC0-1.0](../LICENSES/CC0-1.0.txt); NOTICE.txt |
 | LVGL (`third_party/lvgl`, a submodule), the screen's widgets and renderer | MIT | [MIT](../LICENSES/MIT.txt); NOTICE.txt |
 | Montserrat and Font Awesome, LVGL's built-in fonts | OFL-1.1; Font Awesome Free | [OFL-1.1](../LICENSES/OFL-1.1.txt); NOTICE.txt |
 | NBT App SDK and its third-party parts | MPL-2.0; MIT, public domain | [MPL-2.0](../LICENSES/MPL-2.0.txt); NOTICE.txt |

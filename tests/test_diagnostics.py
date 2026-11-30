@@ -165,11 +165,14 @@ class UserLaunchTest(unittest.TestCase):
 class FakeDiagnostics(threading.Thread):
     """NBT Manager's side of `diag` (its include/nbt/diag_wire.h): fault codes
     per control unit, no answer from the others, clears refused while
-    `moving`."""
+    `moving`; OBD answers per unit and service (`obd`), refused as an NBT
+    Manager before bridge 1.13 does with `obd_refused`."""
 
-    def __init__(self, sock, codes):
+    def __init__(self, sock, codes, obd=None):
         super().__init__(daemon=True)
         self.sock, self.codes, self.moving, self.asked = sock, codes, False, []
+        self.obd = obd or {}  # {ecu: {service: answer}}
+        self.obd_refused = False
         self.route = True  # False: no gateway reached
         self.via = 1  # 2: through the head unit's MOST link
 
@@ -195,7 +198,17 @@ class FakeDiagnostics(threading.Thread):
                 status = 4 if self.moving else 0
                 if not self.moving:
                     self.codes[ecu] = []
+                    for service in (0x03, 0x07):  # permanent codes stay
+                        self.obd.get(ecu, {}).pop(service, None)
                     answer = b"\x54"
+            elif len(uds) == 1 and uds[0] in (0x03, 0x07, 0x0A) and self.obd_refused:
+                status = 2
+            elif len(uds) == 1 and uds[0] in self.obd.get(ecu, {}):
+                status, answer = 0, self.obd[ecu][uds[0]]
+            elif len(uds) == 1 and ecu in self.obd:
+                status, answer = 0, bytes([uds[0] + 0x40, 0])  # none of that kind
+            elif ecu in self.codes and len(uds) == 6 and uds[:2] in (b"\x19\x06", b"\x19\x04"):
+                status, answer = 0, bytes([0x59, uds[1]]) + uds[2:5] + b"\x09\x01\x05"
             self.sock.send(struct.pack("<BBHBB", 0x81, ecu, rid, status, self.via) + answer)
 
 
@@ -207,8 +220,13 @@ class FaultCodesTest(unittest.TestCase):
         self.x, self.display = xvfb()
         self.diag_app, diag = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         # DME: two faults and a code with no fault bit; gearbox: none; DSC: one stored.
-        self.car = FakeDiagnostics(diag, {0x12: [(0x120308, 0x09), (0x2A2A00, 0x08), (0x123456, 0x50)],
-                                          0x18: [], 0x29: [(0xD35A20, 0x24)]})
+        # The engine also gives OBD codes: P0301 stored and pending, P1234
+        # (the car maker's) pending, P0420 permanent.
+        self.car = FakeDiagnostics(diag, {0x12: [(0x120308, 0x89), (0x2A2A00, 0x08), (0x123456, 0x50)],
+                                          0x18: [], 0x29: [(0xD35A20, 0x24)]},
+                                   {0x12: {0x03: bytes.fromhex("43010301"),
+                                           0x07: bytes.fromhex("470203011234"),
+                                           0x0A: bytes.fromhex("4A010420")}})
         self.car.start()
         self.page_fd = os.open(self.tmp / "page", os.O_RDWR | os.O_CREAT, 0o600)
         self.events = self.tmp / "events"
@@ -289,7 +307,50 @@ class FaultCodesTest(unittest.TestCase):
         mine.send(controller_state(7, 0, 0))  # up to Read all
         mine.send(controller_state(8, PUSH, 0))
         app.wait(r"BDC: read: state 3, 0 codes")
-        self.assertEqual(len(self.car.asked), 1 + 8)
+        self.assertEqual(len([uds for _, uds in self.car.asked if uds[:1] == b"\x19"]), 1 + 8)
+        # OBD codes from the units that have them and answered: the engine
+        # three times; the gearbox has no OBD answer, so once.
+        obd = [(ecu, uds.hex()) for ecu, uds in self.car.asked if len(uds) == 1]
+        self.assertEqual(obd, [(0x12, "03"), (0x12, "07"), (0x12, "0a")] * 2 + [(0x18, "03")])
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_code_opens_on_its_own_page(self):
+        mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.addCleanup(mine.close)
+        self.addCleanup(theirs.close)
+        app = self.launch("show,controller,diag", {"controller": theirs.fileno(), 10: self.diag_app.fileno()})
+        app.wait(r"diagnostics on, phone page off")
+        mine.send(controller_state(1))
+        mine.send(controller_state(2, rotation=1))  # to DME
+        mine.send(controller_state(3, PUSH, 1))  # opens it: read
+        app.wait(r"DME: OBD: 3 codes")
+        mine.send(controller_state(4, 0, 3))  # Read again, Clear codes, then the first code
+        mine.send(controller_state(5, PUSH, 3))
+        # What the unit keeps of the code goes to the log.
+        app.wait(r"DME: 120308 19 06: status 0, 8 bytes")
+        app.wait(r"DME: 120308 19 06 \+0: 5906120308090105")
+        app.wait(r"DME: 120308 19 04: status 0, 8 bytes")
+        mine.send(controller_state(6, 0, 3))
+        mine.send(controller_state(7, BACK, 3))
+        mine.send(controller_state(8, 0, 3))  # back to the unit
+        mine.send(controller_state(9, 0, 6))  # down to an OBD code: no request
+        mine.send(controller_state(10, PUSH, 6))
+        time.sleep(0.5)
+        self.assertEqual(sum(1 for _, uds in self.car.asked if uds[:2] in (b"\x19\x04", b"\x19\x06")), 2)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_an_older_manager_refuses_obd_codes(self):
+        self.car.obd_refused = True
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"diagnostics on, phone page")
+        self.tap("read")
+        app.wait(r"OBD codes: this NBT Manager does not allow them")
+        self.wait_page("DME (engine): 120308 active, 2A2A00 stored\n")
+        self.tap("read")
+        app.wait(r"BDC: read: state 3")
+        time.sleep(0.3)
+        # Asked once, then never again.
+        self.assertEqual([uds for _, uds in self.car.asked if len(uds) == 1], [b"\x03"])
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_back_on_the_list_leaves_at_once(self):
@@ -348,16 +409,29 @@ class FaultCodesTest(unittest.TestCase):
         self.assertEqual(self.car.asked, [])  # nothing asked before a tap
 
         self.tap("read")
-        self.wait_page("DME (engine): 120308 active, 2A2A00 stored\n")
+        self.wait_page("DME (engine): 120308 active, 2A2A00 stored, P0301 OBD, P1234 OBD, P0420 OBD\n")
         self.wait_page("DSC (stability): D35A20 pending\n")
         self.wait_page("3 fault codes in 2 units.")
         page = self.page()
         self.assertIn("EGS (gearbox): no codes\n", page)
         self.assertIn("ACSM (airbags): no answer\n", page)
-        self.assertIn("button\tclear0\tClear DME codes\n", page)
-        self.assertNotIn("clear2", page)  # nothing to clear on the gearbox
+        self.assertIn("button\tshow0\tDME codes\n", page)
+        self.assertNotIn("show2", page)  # nothing to show on the gearbox
         allowed = {0x12, 0x13, 0x18, 0x19, 0x29, 0x01, 0x30, 0x40}
         self.assertEqual({ecu for ecu, _ in self.car.asked}, allowed)
+
+        # The engine's own view: what each code means.
+        self.tap("show0")
+        self.wait_page("DME - engine")
+        page = self.page()
+        self.assertIn("120308 active, warning light on\n", page)
+        self.assertIn("2A2A00 stored\n", page)
+        self.assertIn("P0301 OBD stored, pending: Cylinder 1 Misfire Detected\n", page)
+        self.assertIn("text\tLikely: Ignition coil of cylinder 1 faulty (coil, connector, ground); Spark plug",
+                      page)
+        self.assertIn("P1234 OBD pending: a code of the car's maker\n", page)
+        self.assertIn("P0420 OBD permanent: Catalyst System Efficiency Below Threshold Bank 1\n", page)
+        self.assertIn("button\tclear0\tClear DME codes\n", page)
 
         # A clear asks again; while the car moves the manager refuses it.
         self.tap("clear0")
@@ -365,12 +439,15 @@ class FaultCodesTest(unittest.TestCase):
         self.assertIn("button\tyes\tClear them\n", self.page())
         self.car.moving = True
         self.tap("yes")
-        self.wait_page("DME (engine): stop the car to clear\n")
+        self.wait_page("Stop the car, then clear.")
         self.car.moving = False
         self.tap("clear0")
         self.tap("yes")
-        self.wait_page("DME (engine): cleared, no codes\n")
-        self.wait_page("1 fault code in 1 unit.")
+        # The permanent OBD code stays after a clear.
+        self.wait_page("1 OBD fault code: choose one for what it means.")
+        self.tap("back")
+        self.wait_page("DME (engine): P0420 OBD\n")
+        self.wait_page("2 fault codes in 2 units.")
         clears = [uds for ecu, uds in self.car.asked if uds[:1] == b"\x14"]
         self.assertEqual(len(clears), 2)
         self.assertEqual(app.stop(), 0, app.seen[-20:])

@@ -28,6 +28,8 @@ Screen::Screen(const UnitResult* results, int width, int height)
       focus_(0),
       first_(0),
       unit_(0),
+      code_(0),
+      code_key_(0),
       down_row_(-1),
       down_x_(0),
       down_y_(0),
@@ -35,9 +37,7 @@ Screen::Screen(const UnitResult* results, int width, int height)
       dragged_(false) {}
 
 int Screen::code_rows() const {
-  const UnitResult& result = results_[unit_];
-  if (page_ != kUnit || result.state != UnitResult::kRead) return 0;
-  return static_cast<int>(result.count) + (result.total > result.count ? 1 : 0);
+  return page_ == kUnit ? diagnostics::code_rows(results_[unit_]) : 0;
 }
 
 int Screen::items() const {
@@ -46,6 +46,10 @@ int Screen::items() const {
       return 1 + kUnitCount;
     case kUnit:
       return 2 + code_rows();
+    case kCode: {
+      CodePage code;
+      return code_page(kUnits[unit_], results_[unit_], code_, &code) && code.lines ? code.lines : 1;
+    }
     case kConfirm:
       break;
   }
@@ -53,6 +57,11 @@ int Screen::items() const {
 }
 
 void Screen::settle() {
+  // A read or a clear took the code away, or moved it: back to its unit.
+  if (page_ == kCode && code_key(results_[unit_], code_) != code_key_) {
+    page_ = kUnit;
+    focus_ = 0;
+  }
   const int count = items();
   if (focus_ >= count) focus_ = count - 1;
   if (focus_ < 0) focus_ = 0;
@@ -85,11 +94,24 @@ Screen::Request Screen::push(unsigned* unit) {
       *unit = unit_;
       // Opening a unit not read yet reads it.
       return results_[unit_].state == UnitResult::kNotRead ? kRead : kNothing;
-    case kUnit:
+    case kUnit: {
       *unit = unit_;
       if (focus_ == 0) return kRead;
-      if (focus_ == 1) show(kConfirm, 0);  // "No" first
-      return kNothing;                     // a code's row: nothing to choose
+      if (focus_ == 1) {
+        show(kConfirm, 0);  // "No" first
+        return kNothing;
+      }
+      size_t index = 0;
+      const CodeRow row = code_row(results_[unit_], focus_ - 2, &index);
+      if (row != kCodeRow && row != kObdRow) return kNothing;  // "and 3 more"
+      code_ = focus_ - 2;
+      code_key_ = code_key(results_[unit_], code_);
+      show(kCode, 0);
+      // What the unit keeps of its own code goes to the log.
+      return row == kCodeRow ? kDetails : kNothing;
+    }
+    case kCode:
+      return kNothing;
     case kConfirm:
       *unit = unit_;
       if (focus_ == 1) {
@@ -107,6 +129,8 @@ Screen::Request Screen::back() {
   if (page_ == kList) return kClose;
   if (page_ == kConfirm) {
     show(kUnit, 1);
+  } else if (page_ == kCode) {
+    show(kUnit, 2 + code_);
   } else {
     show(kList, 1 + static_cast<int>(unit_));
   }
