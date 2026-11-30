@@ -10,8 +10,11 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
+<p align="center"><img src="docs/diagnostics.png" alt="Diagnostics on the iDrive screen: Read all units, then eight control units with their fault codes" width="720"></p>
+
 The fault codes of the car's main control units, read and cleared on the
-iDrive screen or in the NBT Manager phone app. Runs on the
+iDrive screen or in the NBT Manager phone app. The screen follows NBT
+Manager's look (BMW, MINI or Supra). Runs on the
 [NBT App SDK](https://github.com/NBTFoundry/sdk), installed through
 [NBT Manager](https://github.com/NBTFoundry/manager), which sends every
 request to the car and refuses anything else.
@@ -23,7 +26,7 @@ of BMW AG.
 
 ## Touch screen
 
-Tap a row to open a unit or choose an action. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back. This package requires bridge 1.10.
+Tap a row to open a unit or choose an action; drag up or down to move through a long list. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back, and out of the application from the list. This package requires bridge 1.10.
 
 ## What it reads
 
@@ -41,7 +44,12 @@ Tap a row to open a unit or choose an action. Clearing codes takes a second tap 
 - **Codes:** six hex digits, as BMW's tools print them, with their state
   (active, stored, pending). No descriptions: search a code with the car's
   model.
-- **No answer:** usually a unit this car does not have.
+- **No answer:** a unit this car does not have, or the ignition is off: the
+  engine, gearbox and chassis units sleep then, while the body controller
+  still answers. The screen says so when the engine computer is silent.
+- **Which way:** the car's gateway, or the head unit's own link when the
+  gateway is out of reach (nothing in the OBD port); the list's first line
+  names it.
 - **Clearing:** every code of one unit, after a second confirmation; NBT
   Manager allows it only while the car stands still.
 - **Permissions shown before install:** engine data, phone screen; can clear
@@ -53,8 +61,8 @@ Tap a row to open a unit or choose an action. Clearing codes takes a second tap 
 | --- | --- | --- |
 | Move | Turn, or tilt up/down | Up, Down |
 | Choose | Push | Return |
-| Back | BACK | Backspace |
-| Quit | BACK, long hold | Escape |
+| Back, and out from the list | BACK | Backspace |
+| Quit from anywhere | BACK, long hold | Escape |
 
 **Phone:** NBT Manager app › Car › Diagnostics › Phone page: every unit's
 codes, Read all units, Clear (asked twice).
@@ -64,7 +72,7 @@ codes, Read all units, Clear (asked twice).
 Coding agents: [AGENTS.md](AGENTS.md).
 
 Needs the NBT App SDK next to this repository (`../sdk`, or `NBT_SDK_DIR`),
-gcc, Python 3, and the X11, EGL and GLESv2 development files; Xvfb for the
+[LVGL](https://lvgl.io) (`git submodule update --init`), gcc, Python 3, and the X11, EGL and GLESv2 development files; Xvfb for the
 tests.
 
 ```sh
@@ -87,7 +95,7 @@ make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<versi
 
 `release/package.args` describes the package: the id, the capabilities and
 the settings. `release/sdk.ref` is the SDK commit CI and releases build
-against: [SDK 0.2.0](https://github.com/NBTFoundry/sdk/releases/tag/v0.2.0). `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
+against (after SDK 0.4.0: the path of a diagnostic answer). `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
 lags.
 
 ## Your own key
@@ -108,6 +116,17 @@ make APP_KEY=~/.nbt/diagnostics-key.pem package
 - **Releases from CI:** the private key, base64, as `APPS_SIGNING_KEY` in the
   `release` environment, and `public-key: release/developer-public.pem` under
   `with:` in `.github/workflows/release.yml`.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/main.cpp` | The bridge, the window, LVGL, the loop, the controls |
+| `src/screen.*` | The pages and their input: knob, BACK, touch |
+| `src/view.*`, `src/theme.*` | The screen in LVGL objects, in NBT Manager's look |
+| `src/display_gl.*`, `src/lv_conf.h` | LVGL's buffer in the SDK's window; LVGL's configuration |
+| `src/scanner.*`, `src/units.*` | The requests, on their own thread; the units, codes and texts |
+| `src/phone_page.*` | The page in the phone app |
 
 ## The form
 

@@ -16,7 +16,7 @@ const Unit kUnits[kUnitCount] = {
 
 namespace {
 
-// UDS status bits (ISO 14229-1): test failed, pending, confirmed.
+// UDS status bits (ISO 14229-1): test failed, pending, confirmed (kFaultMask).
 const uint8_t kTestFailed = 0x01, kPending = 0x04, kConfirmed = 0x08;
 
 void append(char* out, size_t size, const char* text) {
@@ -70,7 +70,7 @@ void summary(const UnitResult& result, char* out, size_t size) {
       snprintf(out, size, "refused (%02X)", result.nrc);
       return;
     case UnitResult::kNoRoute:
-      snprintf(out, size, "no gateway");
+      snprintf(out, size, result.most ? "not reached" : "no gateway");
       return;
     case UnitResult::kBusy:
       snprintf(out, size, "gateway busy");
@@ -123,6 +123,71 @@ void overall(const UnitResult* results, bool busy, bool brief, char* out, size_t
     snprintf(out, size, brief ? "No answer" : "No unit answered.");
   } else {
     snprintf(out, size, brief ? "Not read" : "Not read yet.");
+  }
+}
+
+void advice(const UnitResult* results, char* out, size_t size) {
+  bool answered = false, most = false, tried = false;
+  for (unsigned i = 0; i < kUnitCount; ++i) {
+    const UnitResult::State state = results[i].state;
+    const bool answer = state == UnitResult::kRead || state == UnitResult::kRefused ||
+                        state == UnitResult::kNotParked;
+    answered = answered || answer;
+    most = most || (answer && results[i].most);
+    tried = tried || state == UnitResult::kNoAnswer || state == UnitResult::kNoRoute || answer;
+  }
+  out[0] = 0;
+  // The engine computer (the first unit) sleeps with the ignition off, while
+  // the body controller still answers.
+  const UnitResult& engine = results[0];
+  const bool silent = engine.state == UnitResult::kNoAnswer ||
+                      (engine.state == UnitResult::kNoRoute && (engine.most || answered));
+  if (silent) {
+    snprintf(out, size, "The engine computer does not answer: is the ignition on?");
+  } else if (answered && tried) {
+    snprintf(out, size, most ? "Read through the head unit." : "Read through the car's gateway.");
+  }
+}
+
+void explain(const UnitResult& result, char* out, size_t size) {
+  switch (result.state) {
+    case UnitResult::kNotRead:
+      snprintf(out, size, "Not read yet.");
+      return;
+    case UnitResult::kReading:
+      snprintf(out, size, "Reading...");
+      return;
+    case UnitResult::kClearing:
+      snprintf(out, size, "Clearing...");
+      return;
+    case UnitResult::kNoAnswer:
+      snprintf(out, size, "No answer: this car may not have it, or the ignition is off.");
+      return;
+    case UnitResult::kRefused:
+      snprintf(out, size, "The unit refused the request (code %02X).", result.nrc);
+      return;
+    case UnitResult::kNoRoute:
+      snprintf(out, size,
+               result.most ? "Not reached through the head unit: is the ignition on?"
+                           : "NBT Manager reached no gateway.");
+      return;
+    case UnitResult::kBusy:
+      snprintf(out, size, "Another tester holds the car's gateway.");
+      return;
+    case UnitResult::kNotParked:
+      snprintf(out, size, "Stop the car, then clear.");
+      return;
+    case UnitResult::kFailed:
+      snprintf(out, size, "The request failed.");
+      return;
+    case UnitResult::kRead:
+      break;
+  }
+  if (!result.total) {
+    snprintf(out, size, result.cleared ? "Cleared: no fault codes left." : "No fault codes.");
+  } else {
+    snprintf(out, size, "%u fault code%s: failing now, pending or stored.",
+             static_cast<unsigned>(result.total), result.total == 1 ? "" : "s");
   }
 }
 

@@ -22,6 +22,8 @@ void PhonePage::show(const UnitResult results[kUnitCount], bool busy) {
   page_.begin();
   page_.title("Diagnostics");
   page_.text(line);
+  advice(results, line, sizeof(line));
+  if (line[0]) page_.text(line);
   page_.button("read", "Read all units");
   if (confirm_ >= 0) {
     const Unit& unit = kUnits[confirm_];

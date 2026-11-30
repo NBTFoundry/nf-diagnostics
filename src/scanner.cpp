@@ -131,6 +131,7 @@ void Scanner::run(const Job& job) {
                    : result.nrc                  ? UnitResult::kRefused
                                                  : UnitResult::kReading;
     result.cleared = status == nbt::app::Diag::kOk && !result.nrc;
+    result.most = diag_.last_via() == nbt::app::Diag::kViaMost;
     nbt::app::log_info("%s: clear: %s (nrc %02X)", unit.name, result.cleared ? "done" : "not done",
                        result.nrc);
     if (!result.cleared) {
@@ -148,7 +149,8 @@ void Scanner::run(const Job& job) {
   uint8_t answer[4 * 255 + 1];
   size_t size = 0;
   const nbt::app::Diag::Status status =
-      diag_.codes(unit.address, 0xFF, answer, sizeof(answer), &size, &result.nrc);
+      diag_.codes(unit.address, kFaultMask, answer, sizeof(answer), &size, &result.nrc);
+  result.most = diag_.last_via() == nbt::app::Diag::kViaMost;
   if (status != nbt::app::Diag::kOk) {
     result.state = state_of(status);
   } else if (result.nrc) {
@@ -158,8 +160,11 @@ void Scanner::run(const Job& job) {
     result.count = parse_codes(answer, size, result.codes, kCodesMax, &result.total);
   }
   result.cleared = job.after_clear;
-  nbt::app::log_info("%s: read: state %d, %u codes", unit.name, static_cast<int>(result.state),
-                     static_cast<unsigned>(result.total));
+  char text[32];
+  summary(result, text, sizeof(text));
+  nbt::app::log_info("%s: read: state %d, %u codes (%s, %s)", unit.name,
+                     static_cast<int>(result.state), static_cast<unsigned>(result.total), text,
+                     result.most ? "MOST link" : "gateway");
   set(job.unit, result);
 }
 

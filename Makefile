@@ -32,6 +32,7 @@ APP_KEY ?=
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.
 NBT_SDK_DIR ?= ../sdk
 NBT_MGR_DIR ?= ../manager
+CC ?= gcc
 CXX ?= g++
 PYTHON ?= python3
 
@@ -44,16 +45,34 @@ ifeq ($(value nbt_stamp),)
 $(error $(NBT_SDK_ROOT) has no nbt-stamp.mk: update that SDK checkout)
 endif
 
-# --- Our sources. An upstream project goes in third_party/ as a submodule,
-# unmodified, compiled from its own source list with -w. ---
-APP_SRC := src/main.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp
-APP_INC := $(NBT_SDK_INC) -Isrc
+# --- LVGL (MIT), unmodified, a submodule: its own source list, without its
+# demos and examples. Its C++ sources (ThorVG) and assembly are for features
+# left off in src/lv_conf.h. One library per kind of build. ---
+LVGL_PATH := $(abspath third_party/lvgl)
+ifeq ($(wildcard $(LVGL_PATH)/lvgl.mk),)
+$(error no LVGL in $(LVGL_PATH): git submodule update --init)
+endif
+lvgl_saved_cflags := $(CFLAGS)
+lvgl_saved_cxxflags := $(CXXFLAGS)
+include $(LVGL_PATH)/lvgl.mk
+LVGL_SRC := $(sort $(filter $(LVGL_PATH)/src/%,$(CSRCS)))
+CFLAGS := $(lvgl_saved_cflags)
+CXXFLAGS := $(lvgl_saved_cxxflags)
+lvgl_objs = $(patsubst $(LVGL_PATH)/%.c,$(OBJ_DIR)/$(1)/lvgl/%.o,$(LVGL_SRC))
+LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
+
+# --- Our sources ---
+APP_SRC := src/main.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
+	src/theme.cpp src/view.cpp src/display_gl.cpp
+APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
 
+# LVGL's own warnings are its business: -w.
 HOST_COMPILE = $(CXX) $(APP_INC) $(APP_CXXFLAGS)
 ASAN_COMPILE = $(HOST_COMPILE) $(ASAN_FLAGS)
+HOST_C_COMPILE = $(CC) -std=gnu99 -O2 -w $(LVGL_DEFS) $(CFLAGS)
 
 HOST_APP := $(BUILD_DIR)/nbt-$(APP)-host
 ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
@@ -70,7 +89,16 @@ $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)
 	@mkdir -p $(dir $@)
 	$(HOST_COMPILE) -MMD -MP -c $< -o $@
 
-$(HOST_APP): $(call objs,host,$(APP_SRC)) $(NBT_SDK_FRONT_HOST_LIBS)
+$(OBJ_DIR)/host/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,host-c)
+	@mkdir -p $(dir $@)
+	@$(HOST_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-host.a: $(call lvgl_objs,host)
+	@rm -f $@
+	@ar rcs $@ $^
+	@echo "liblvgl-host.a: $(words $^) objects"
+
+$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 host: $(HOST_APP)
@@ -80,7 +108,7 @@ $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 	@mkdir -p $(dir $@)
 	$(ASAN_COMPILE) -MMD -MP -c $< -o $@
 
-$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(NBT_SDK_FRONT_ASAN_LIBS)
+$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
@@ -92,7 +120,7 @@ test-asan: $(ASAN_APP)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes
 
-# Our objects only: upstream's static constructors are its business.
+# Our objects only: LVGL has no C++.
 check-static-init: $(call objs,host,$(APP_SRC))
 	@set -e; \
 	for obj in $^; do \
@@ -105,7 +133,7 @@ check-static-init: $(call objs,host,$(APP_SRC))
 	+@$(NBT_SDK_MAKE) check-static-init
 
 format:
-	clang-format -i src/*.cpp
+	clang-format -i src/*.cpp src/*.hpp
 
 # --- The head unit: built with the NBT toolchain ("make -C ../sdk toolchain"
 # once; sdk/docs/native-apps.md). ---
@@ -116,15 +144,25 @@ MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
 # The SPDX licence of every linked object, upstream's and ours ("LicenseRef-X
 # AND MPL-2.0"): the link checks it, and refuses GPL or LGPL code in a module.
-APP_LICENSE := MPL-2.0
+APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -fno-exceptions \
 	-fno-rtti $(APP_INC)
+MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
 
 $(OBJ_DIR)/mod/%.o: %.cpp $(call stamp,mod) | nbt-sdk-mod
 	@mkdir -p $(dir $@)
 	$(MOD_COMPILE) -MMD -MP -c $< -o $@
 
-MOD_OBJ := $(call objs,mod,$(APP_SRC))
+$(OBJ_DIR)/mod/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,mod-c) | nbt-sdk-mod
+	@mkdir -p $(dir $@)
+	@$(MOD_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-mod.a: $(call lvgl_objs,mod)
+	@rm -f $@
+	@$(NBT_MOD_AR) rcs $@ $^
+	@echo "liblvgl-mod.a: $(words $^) objects"
+
+MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a
 
 $(MOD_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_module_link,$@,$(MOD_OBJ),$(APP_LICENSE))
@@ -140,12 +178,22 @@ guest: $(GUEST_APP)
 # when it starts.
 NATIVE_APP := $(BUILD_DIR)/nbt-$(APP)-native
 NATIVE_COMPILE = $(NBT_QNX_CXX) $(NBT_QNX_CXXFLAGS) $(NBT_QNX_SDK_INC) $(APP_INC) $(APP_CXXFLAGS)
+NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
 
 $(OBJ_DIR)/native/%.o: %.cpp $(call stamp,native)
 	@mkdir -p $(dir $@)
 	$(NATIVE_COMPILE) -MMD -MP -c $< -o $@
 
-$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(NBT_SDK_FRONT_QNX_LIBS)
+$(OBJ_DIR)/native/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,native-c)
+	@mkdir -p $(dir $@)
+	@$(NATIVE_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-native.a: $(call lvgl_objs,native)
+	@rm -f $@
+	@$(NBT_LLVM_BIN)/llvm-ar rcs $@ $^
+	@echo "liblvgl-native.a: $(words $^) objects"
+
+$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(NBT_SDK_FRONT_QNX_LIBS)
 	$(call nbt_qnx_link,$@,$(filter %.o %.a,$^),$(NBT_SDK_QNX_LDLIBS))
 
 $(NATIVE_APP): $(NATIVE_APP)-unstripped
@@ -231,5 +279,8 @@ DEPS := $(shell find $(OBJ_DIR) -name '*.d' 2>/dev/null)
 
 $(call nbt_stamp,$(call stamp,host),$(HOST_COMPILE),$(CXX))
 $(call nbt_stamp,$(call stamp,asan),$(ASAN_COMPILE),$(CXX))
+$(call nbt_stamp,$(call stamp,host-c),$(HOST_C_COMPILE),$(CC))
 $(call nbt_stamp,$(call stamp,mod),$(MOD_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
+$(call nbt_stamp,$(call stamp,mod-c),$(MOD_C_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
 $(call nbt_stamp,$(call stamp,native),$(NATIVE_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
+$(call nbt_stamp,$(call stamp,native-c),$(NATIVE_C_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)

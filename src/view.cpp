@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "view.hpp"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "nbt/app/log.hpp"
+
+namespace diagnostics {
+
+namespace {
+
+const lv_font_t* const kTitleFont = &lv_font_montserrat_28;
+const lv_font_t* const kRowFont = &lv_font_montserrat_24;
+const lv_font_t* const kTextFont = &lv_font_montserrat_20;
+// Columns of a row, from its text's left edge: a unit's role, a code's state.
+const int kSecond = 150, kRightWidth = 320, kScrollbar = 6;
+
+void log_print(lv_log_level_t level, const char* text) {
+  (void)level;
+  const size_t length = strcspn(text, "\n");
+  nbt::app::log_info("lvgl: %.*s", static_cast<int>(length), text);
+}
+
+lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color, lv_opa_t opa,
+              int radius) {
+  lv_obj_t* obj = lv_obj_create(parent);
+  if (!obj) return NULL;
+  lv_obj_remove_style_all(obj);
+  lv_obj_set_pos(obj, x, y);
+  lv_obj_set_size(obj, w, h);
+  lv_obj_set_scrollable(obj, false);
+  if (opa != LV_OPA_TRANSP) {
+    lv_obj_set_style_bg_color(obj, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(obj, opa, 0);
+    lv_obj_set_style_radius(obj, radius, 0);
+  }
+  return obj;
+}
+
+/* One line, cut with dots at `width`. */
+lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint32_t color, int x,
+                int y, int width, bool right = false) {
+  lv_obj_t* l = parent && width > 0 && text[0] ? lv_label_create(parent) : NULL;
+  if (!l) return NULL;
+  lv_obj_remove_style_all(l);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+  lv_obj_set_size(l, width, lv_font_get_line_height(font));
+  lv_obj_set_style_text_font(l, font, 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+  if (right) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_label_set_text(l, text);
+  lv_obj_set_pos(l, x, y);
+  return l;
+}
+
+int corner(const Palette& c, int height) {
+  return c.radius < 0 || c.radius > height / 2 ? height / 2 : c.radius;
+}
+
+/* A row's body, as the manager's draw::row: a dark tile (BMW) or nothing,
+ * and when focused its fill, fading, with the look's bright edges. */
+lv_obj_t* row_body(const Palette& c, lv_obj_t* parent, int x, int y, int w, int h, bool focus,
+                   bool action) {
+  lv_obj_t* body = box(parent, x, y, w, h,
+                       !focus   ? c.panel
+                       : action ? c.action_highlight
+                                : c.highlight,
+                       focus || c.tiles ? LV_OPA_COVER : LV_OPA_TRANSP, corner(c, h));
+  if (!body || !focus) return body;
+  lv_obj_set_style_clip_corner(body, true, 0);
+  lv_obj_set_style_bg_grad_color(body, lv_color_hex(c.highlight_fade), 0);
+  lv_obj_set_style_bg_grad_dir(body, c.tiles ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, 0);
+  if (c.tiles) box(body, 0, 0, w, 2, 0xffffff, LV_OPA_30, 0);  // light on its top edge
+  if (c.edge) box(body, 0, 0, c.edge, h, c.accent, LV_OPA_COVER, 0);
+  if (c.underline) box(body, 0, h - c.underline, w, c.underline, c.accent, LV_OPA_COVER, 0);
+  return body;
+}
+
+/* The rows of a page: `first` to the last that fits, a scroll bar when there
+ * are more. */
+struct Rows {
+  const Palette& c;
+  const Layout& l;
+  lv_obj_t* screen;
+  int first, focus, count, width;
+
+  Rows(const Palette& colors, const Screen& screen_state, lv_obj_t* parent)
+      : c(colors),
+        l(screen_state.where()),
+        screen(parent),
+        first(screen_state.first()),
+        focus(screen_state.focus()),
+        count(screen_state.items()),
+        width(0) {
+    const bool more = count > l.visible;
+    width = l.width - l.margin - (more ? kScrollbar + 10 : 0);
+    if (!more) return;
+    const int track_h = l.visible * l.row - 4, x = l.width - l.margin / 2 - kScrollbar;
+    int thumb = track_h * l.visible / count;
+    if (thumb < 24) thumb = 24;
+    box(screen, x, l.list_top, kScrollbar, track_h, c.track, LV_OPA_COVER, kScrollbar / 2);
+    box(screen, x, l.list_top + (track_h - thumb) * first / (count - l.visible), kScrollbar, thumb,
+        c.muted, LV_OPA_COVER, kScrollbar / 2);
+  }
+
+  /* Row `index`: its texts, or NULL when it is not in sight. `fault`: the
+   * right text in the look's warning colour. */
+  void add(int index, bool action, const char* left, const char* second, const char* right,
+           bool fault = false) const {
+    if (index < first || index >= first + l.visible) return;
+    const bool focused = index == focus;
+    const int h = l.row - 4, inset = 18 + c.edge;
+    lv_obj_t* body = row_body(c, screen, l.margin / 2, l.list_top + (index - first) * l.row, width,
+                              h, focused, action);
+    if (!body) return;
+    const int y = (h - lv_font_get_line_height(kRowFont)) / 2;
+    const int small_y = (h - lv_font_get_line_height(kTextFont)) / 2;
+    const int right_x = width - inset - kRightWidth;
+    label(body, left, kRowFont, !focused && action ? c.action : c.foreground, inset, y,
+          (second  ? kSecond
+           : right ? right_x
+                   : width - inset) -
+              inset - 8);
+    if (second) {
+      label(body, second, kTextFont, focused ? c.foreground : c.muted, inset + kSecond, small_y,
+            right_x - inset - kSecond - 8);
+    }
+    if (right) {
+      label(body, right, kTextFont,
+            focused ? c.foreground
+            : fault ? c.action
+                    : c.muted,
+            right_x, small_y, kRightWidth, true);
+    }
+  }
+};
+
+/* The page behind every screen: its colours, the header strip with the
+ * title and, at its right, a short state; then one line of text. */
+void page(const Palette& c, const Layout& l, lv_obj_t* screen, const char* title, const char* state,
+          const char* info) {
+  lv_obj_clean(screen);
+  lv_obj_set_scrollable(screen, false);
+  lv_obj_set_style_bg_color(screen, lv_color_hex(c.background), 0);
+  lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_grad_color(screen, lv_color_hex(c.deep), 0);
+  lv_obj_set_style_bg_grad_dir(screen, c.deep == c.background ? LV_GRAD_DIR_NONE : LV_GRAD_DIR_VER,
+                               0);
+  int title_x = l.margin;
+  if (c.tiles) {  // the strip, and four squares before the title, one lit
+    box(screen, 0, 0, l.width, l.header, c.track, LV_OPA_COVER, 0);
+    const int square = 10, top = (l.header - 2 * square - 4) / 2;
+    for (int i = 0; i < 4; ++i) {
+      box(screen, l.margin + (i % 2) * (square + 4), top + (i / 2) * (square + 4), square, square,
+          i == 0 ? c.accent : c.muted, i == 0 ? LV_OPA_COVER : LV_OPA_50, 2);
+    }
+    title_x += 2 * square + 4 + 16;
+  }
+  lv_obj_t* line =
+      box(screen, c.tiles ? 0 : l.margin, l.header, l.width - (c.tiles ? 0 : 2 * l.margin),
+          c.tiles ? 1 : 2, c.rule, LV_OPA_COVER, 0);
+  if (line && !c.tiles) {  // fades to the right
+    lv_obj_set_style_bg_grad_color(line, lv_color_hex(c.background), 0);
+    lv_obj_set_style_bg_grad_dir(line, LV_GRAD_DIR_HOR, 0);
+    lv_obj_set_style_bg_main_stop(line, 150, 0);
+  }
+  const int state_width = state && state[0] ? 360 : 0;
+  label(screen, title, kTitleFont, c.foreground, title_x,
+        (l.header - lv_font_get_line_height(kTitleFont)) / 2,
+        l.width - l.margin - title_x - state_width);
+  if (state_width) {
+    label(screen, state, kTextFont, c.muted, l.width - l.margin - state_width,
+          (l.header - lv_font_get_line_height(kTextFont)) / 2, state_width, true);
+  }
+  label(screen, info, kTextFont, c.muted, l.margin, l.info_y, l.width - 2 * l.margin);
+}
+
+}  // namespace
+
+void install_lvgl_log() {
+  lv_log_register_print_cb(&log_print);
+}
+
+View::View(const Palette& colors)
+    : c_(colors),
+      drawn_(false),
+      version_(0),
+      page_(-1),
+      focus_(-1),
+      first_(-1),
+      items_(-1),
+      available_(false),
+      busy_(false) {}
+
+bool View::show(const Screen& screen, const UnitResult* results, uint64_t version, bool available,
+                bool busy) {
+  if (drawn_ && version == version_ && screen.page() == page_ && screen.focus() == focus_ &&
+      screen.first() == first_ && screen.items() == items_ && available == available_ &&
+      busy == busy_) {
+    return false;
+  }
+  drawn_ = true;
+  version_ = version;
+  page_ = screen.page();
+  focus_ = screen.focus();
+  first_ = screen.first();
+  items_ = screen.items();
+  available_ = available;
+  busy_ = busy;
+  lv_obj_t* root = lv_screen_active();
+  if (!available) {
+    page(c_, screen.where(), root, "Diagnostics", NULL,
+         "NBT Manager gives this application no diagnostics: update NBT Manager.");
+    return true;
+  }
+  char info[160], hint[96];
+  switch (screen.page()) {
+    case Screen::kList:
+      overall(results, busy, false, info, sizeof(info));
+      advice(results, hint, sizeof(hint));
+      if (hint[0] && !busy) {
+        const size_t used = strlen(info);
+        snprintf(info + used, sizeof(info) - used, " %s", hint);
+      }
+      page(c_, screen.where(), root, "Diagnostics", busy ? "reading..." : NULL, info);
+      list(screen, results);
+      break;
+    case Screen::kUnit: {
+      char title[48], state[32];
+      const Unit& u = kUnits[screen.unit()];
+      snprintf(title, sizeof(title), "%s - %s", u.name, u.role);
+      summary(results[screen.unit()], state, sizeof(state));
+      explain(results[screen.unit()], info, sizeof(info));
+      page(c_, screen.where(), root, title, state, info);
+      unit(screen, results[screen.unit()]);
+      break;
+    }
+    case Screen::kConfirm: {
+      const Unit& u = kUnits[screen.unit()];
+      snprintf(info, sizeof(info),
+               "Clear every fault code of %s (%s)? Only while the car stands still.", u.name,
+               u.role);
+      page(c_, screen.where(), root, "Clear fault codes", NULL, info);
+      confirm(screen);
+      break;
+    }
+  }
+  return true;
+}
+
+void View::list(const Screen& screen, const UnitResult* results) const {
+  const Rows rows(c_, screen, lv_screen_active());
+  rows.add(0, true, "Read all units", NULL, NULL);
+  for (unsigned i = 0; i < kUnitCount; ++i) {
+    char text[32];
+    summary(results[i], text, sizeof(text));
+    rows.add(static_cast<int>(1 + i), false, kUnits[i].name, kUnits[i].role, text,
+             results[i].state == UnitResult::kRead && results[i].total);
+  }
+}
+
+void View::unit(const Screen& screen, const UnitResult& result) const {
+  const Rows rows(c_, screen, lv_screen_active());
+  rows.add(0, true, "Read again", NULL, NULL);
+  rows.add(1, true, "Clear codes", NULL, NULL);
+  const int codes = screen.code_rows();
+  for (int i = 0; i < codes; ++i) {
+    if (static_cast<size_t>(i) == result.count) {  // more than it keeps
+      char more[32];
+      snprintf(more, sizeof(more), "and %u more",
+               static_cast<unsigned>(result.total - result.count));
+      rows.add(2 + i, false, more, NULL, NULL);
+      break;
+    }
+    char code[7];
+    format_code(result.codes[i].dtc, code);
+    rows.add(2 + i, false, code, NULL, code_state(result.codes[i].status),
+             (result.codes[i].status & 0x01) != 0);
+  }
+}
+
+void View::confirm(const Screen& screen) const {
+  const Rows rows(c_, screen, lv_screen_active());
+  rows.add(0, false, "No", NULL, NULL);
+  rows.add(1, true, "Yes, clear them", NULL, NULL);
+}
+
+}  // namespace diagnostics

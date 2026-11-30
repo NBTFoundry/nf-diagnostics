@@ -171,6 +171,7 @@ class FakeDiagnostics(threading.Thread):
         super().__init__(daemon=True)
         self.sock, self.codes, self.moving, self.asked = sock, codes, False, []
         self.route = True  # False: no gateway reached
+        self.via = 1  # 2: through the head unit's MOST link
 
     def run(self):
         while True:
@@ -186,16 +187,16 @@ class FakeDiagnostics(threading.Thread):
             status, answer = 1, b""  # no answer in time
             if not self.route:
                 status = 3
-            elif ecu in self.codes and uds == b"\x19\x02\xff":
+            elif ecu in self.codes and uds == b"\x19\x02\x0d":  # failed, pending, confirmed
                 status = 0
-                answer = b"\x59\x02\xff" + b"".join(
+                answer = b"\x59\x02\x0d" + b"".join(
                     struct.pack(">I", dtc)[1:] + bytes([st]) for dtc, st in self.codes[ecu])
             elif ecu in self.codes and uds == b"\x14\xff\xff\xff":
                 status = 4 if self.moving else 0
                 if not self.moving:
                     self.codes[ecu] = []
                     answer = b"\x54"
-            self.sock.send(struct.pack("<BBHBB", 0x81, ecu, rid, status, 1) + answer)
+            self.sock.send(struct.pack("<BBHBB", 0x81, ecu, rid, status, self.via) + answer)
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK), f"{APP} not built")
@@ -290,6 +291,39 @@ class FaultCodesTest(unittest.TestCase):
         app.wait(r"BDC: read: state 3, 0 codes")
         self.assertEqual(len(self.car.asked), 1 + 8)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_back_on_the_list_leaves_at_once(self):
+        mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.addCleanup(mine.close)
+        self.addCleanup(theirs.close)
+        app = self.launch("show,controller,diag", {"controller": theirs.fileno(), 10: self.diag_app.fileno()})
+        app.wait(r"diagnostics on, phone page off")
+        mine.send(controller_state(1))  # keys count once all were seen up
+        mine.send(controller_state(2, rotation=1))  # to DME
+        mine.send(controller_state(3, PUSH, 1))  # its page
+        app.wait(r"DME: read: state 2, 2 codes")
+        mine.send(controller_state(4, 0, 1))
+        mine.send(controller_state(5, BACK, 1))
+        mine.send(controller_state(6, 0, 1))  # a tap: back to the list, still running
+        time.sleep(0.3)
+        self.assertIsNone(app.proc.poll())
+        mine.send(controller_state(7, BACK, 1))
+        mine.send(controller_state(8, 0, 1))  # a tap on the list: out
+        app.wait(r"BACK: closing", timeout=3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
+
+    def test_a_silent_engine_computer_asks_for_the_ignition(self):
+        # Ignition off: the body controller answers through the head unit,
+        # the engine computer and the others do not (car, 2026-11-30).
+        self.car.codes = {0x40: [(0x801C10, 0x08), (0x801C11, 0x08)]}
+        self.car.via = 2
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"diagnostics on, phone page")
+        self.tap("read")
+        self.wait_page("BDC (body): 801C10 stored, 801C11 stored\n")
+        self.wait_page("The engine computer does not answer: is the ignition on?")
+        self.assertIn("2 fault codes in 1 unit.", self.page())
+        app.wait(r"BDC: read: state 2, 2 codes \(2 codes, MOST link\)")
 
     def test_no_gateway_is_said_once_read(self):
         self.car.route = False
