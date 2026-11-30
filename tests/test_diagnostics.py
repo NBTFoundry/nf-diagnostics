@@ -445,8 +445,9 @@ class FaultCodesTest(unittest.TestCase):
         self.tap("show0")
         self.wait_page("DME - engine")
         page = self.page()
-        self.assertIn("120308 active, warning light on\n", page)
         self.assertIn("2A2A00 stored\n", page)
+        # 120308: the engine's air intake and boost range.
+        self.assertIn("120308 active, air intake and boost, warning light on\n", page)
         self.assertIn("P0301 OBD stored, pending: Cylinder 1 Misfire Detected\n", page)
         self.assertIn("text\tLikely: Ignition coil of cylinder 1 faulty (coil, connector, ground); Spark plug",
                       page)

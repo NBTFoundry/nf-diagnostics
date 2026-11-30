@@ -68,9 +68,15 @@ const char* code_state(uint8_t status);
 /* A code of BMW's network fault area (0xC90000-0xEFFFFF in every unit): a
  * signal or message from another unit missing or invalid, a bus off. */
 bool network_code(uint32_t dtc);
-/* What a code adds to its state: "network fault", "warning light on",
- * "failed this drive", "" when nothing. */
-void code_note(const Code& code, char* out, size_t size);
+/* The kind of fault a code of `unit` reports, from how BMW numbers them:
+ * "fuel system", "valve timing (VANOS, Valvetronic, camshafts)"... or NULL.
+ * The network area for every unit, 0x02xxxx (the unit itself) for every
+ * unit, and the engine computers' ranges; the other units keep their codes
+ * in one mixed range. */
+const char* code_category(const Unit& unit, uint32_t dtc);
+/* What a code adds to its state: its kind ("network fault", "fuel system"),
+ * "warning light on", "failed this drive", "" when nothing. */
+void code_note(const Unit& unit, const Code& code, char* out, size_t size);
 /* A short summary: "3 codes", "no codes", "not read", "reading...". */
 void summary(const UnitResult& result, char* out, size_t size);
 /* The car as a whole: "3 fault codes in 2 units.", "No fault codes.", "No
@@ -141,8 +147,8 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
 /* A code in one line, for the phone: "120308 active, warning light on" or
  * "P0301 OBD stored: Cylinder 1 Misfire Detected"; `causes` the OBD code's
  * likeliest causes ("Likely: ...; ..."), "" when none. */
-void code_text(const UnitResult& result, int row, char* out, size_t size, char* causes,
-               size_t causes_size);
+void code_text(const Unit& unit, const UnitResult& result, int row, char* out, size_t size,
+               char* causes, size_t causes_size);
 
 }  // namespace diagnostics
 

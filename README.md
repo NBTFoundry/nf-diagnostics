@@ -46,9 +46,13 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
   often it occurred, its first and last mileage, BMW's urgency (next service,
   next stop, at once) and its OBD code, whose description and likely causes
   then describe it; then what its status says (failing now, confirmed,
-  warning light, tested since the last clear). Codes 0xC90000-0xEFFFFF are
-  BMW's network fault area in every unit (a signal from another unit missing
-  or invalid) and say so. Otherwise the page names the search to make.
+  warning light, tested since the last clear).
+- **Type:** from how BMW numbers its codes: network faults
+  (0xC90000-0xEFFFFF) and the unit itself (0x02xxxx) in every unit, and the
+  engine computer's ranges (fuel system, ignition and misfires, valve timing,
+  exhaust, engine oil...). The other units keep their codes in one mixed
+  range: their role is the type. The page names the search for the exact
+  meaning.
 - **OBD codes** (engine, second engine, gearbox): P0301 and the like,
   stored, pending or permanent, each with its title and likeliest causes
   ([OBDex](https://github.com/foerbsnavi/OBDex), CC0, 9,533 generic codes).

@@ -80,7 +80,7 @@ void PhonePage::unit_view(const UnitResult& result) {
   const int rows = code_rows(result);
   int row = 0;
   for (; row < rows; ++row) {
-    code_text(result, row, line, sizeof(line), causes, sizeof(causes));
+    code_text(unit, result, row, line, sizeof(line), causes, sizeof(causes));
     if (used + (causes[0] ? 2 : 1) + 3 > NBT_COMPANION_WIDGETS_MAX) break;
     used += page_.text(line) ? 1 : 0;
     if (causes[0]) used += page_.text(causes) ? 1 : 0;

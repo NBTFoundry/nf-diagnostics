@@ -86,10 +86,70 @@ bool network_code(uint32_t dtc) {
   return dtc >= 0xC90000u && dtc <= 0xEFFFFFu;
 }
 
-void code_note(const Code& code, char* out, size_t size) {
+namespace {
+
+struct CodeRange {
+  uint32_t first, last;
+  const char* category;
+};
+
+/* How the engine computers (DME, petrol) group their codes: each range held
+ * one kind of fault in nearly every engine computer. */
+const CodeRange kEngineRanges[] = {
+    {0x101000, 0x102FFF, "air intake (throttle, air mass)"},
+    {0x103000, 0x103FFF, "accelerator pedal"},
+    {0x104000, 0x104FFF, "air intake (throttle, air mass)"},
+    {0x105000, 0x105FFF, "engine computer (internal, ambient pressure)"},
+    {0x107000, 0x108FFF, "air intake and boost"},
+    {0x109000, 0x10AFFF, "cooling (coolant temperature)"},
+    {0x10B000, 0x10BFFF, "temperature sensors (intake, outside air)"},
+    {0x110000, 0x112FFF, "fuel system"},
+    {0x117000, 0x117FFF, "fuel system"},
+    {0x118000, 0x118FFF, "mixture control"},
+    {0x119000, 0x11CFFF, "fuel system"},
+    {0x120000, 0x123FFF, "air intake and boost"},
+    {0x128000, 0x12BFFF, "exhaust (oxygen sensors, catalytic converter)"},
+    {0x130000, 0x136FFF, "valve timing (VANOS, Valvetronic, camshafts)"},
+    {0x140000, 0x140FFF, "ignition and misfires"},
+    {0x144000, 0x144FFF, "injection and ignition of one cylinder"},
+    {0x150000, 0x15FFFF, "ignition and misfires"},
+    {0x160000, 0x160FFF, "crankshaft sensor"},
+    {0x164000, 0x164FFF, "valve timing (VANOS, Valvetronic, camshafts)"},
+    {0x168000, 0x168FFF, "ignition and misfires"},
+    {0x180000, 0x180FFF, "exhaust (oxygen sensors, catalytic converter)"},
+    {0x190000, 0x190FFF, "fuel tank venting"},
+    {0x191000, 0x195FFF, "fuel system"},
+    {0x1B0000, 0x1B0FFF, "vehicle speed signal"},
+    {0x1B2000, 0x1B2FFF, "immobiliser and coding"},
+    {0x1B5000, 0x1B5FFF, "ignition-on power supply"},
+    {0x1B9000, 0x1B9FFF, "engine-off timer"},
+    {0x1BC000, 0x1BCFFF, "gear and clutch sensors"},
+    {0x1BD000, 0x1BDFFF, "wheel speed sensors"},
+    {0x1C0000, 0x1C4FFF, "engine oil (pressure, level, temperature)"},
+    {0x1D2000, 0x1D2FFF, "thermostat"},
+    {0x1E0000, 0x1E0FFF, "idle speed"},
+    {0x1F5000, 0x1F5FFF, "engine computer temperature"},
+};
+
+}  // namespace
+
+const char* code_category(const Unit& unit, uint32_t dtc) {
+  if (network_code(dtc)) return "network fault";
+  if (dtc >= 0x020000u && dtc <= 0x02FFFFu) return "the unit itself (coding, memory, supply)";
+  if (unit.address != 0x12 && unit.address != 0x13) return NULL;
+  for (size_t i = 0; i < sizeof(kEngineRanges) / sizeof(kEngineRanges[0]); ++i) {
+    if (dtc >= kEngineRanges[i].first && dtc <= kEngineRanges[i].last) {
+      return kEngineRanges[i].category;
+    }
+  }
+  return NULL;
+}
+
+void code_note(const Unit& unit, const Code& code, char* out, size_t size) {
   const uint8_t status = code.status;
   out[0] = 0;
-  if (network_code(code.dtc)) append(out, size, "network fault");
+  const char* category = code_category(unit, code.dtc);
+  if (category) append(out, size, category);
   if (status & kWarningLight) append(out, size, out[0] ? ", warning light on" : "warning light on");
   if ((status & kFailedThisCycle) && !(status & kTestFailed)) {
     append(out, size, out[0] ? ", failed this drive" : "failed this drive");
@@ -492,6 +552,12 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
       char search[kLineMax];
       put(search, sizeof(search), "Its exact signal: search for \"BMW %s %s\".", unit.name, code);
       add_line(out, search);
+    } else if (code_category(unit, result.codes[i].dtc)) {
+      const char* category = code_category(unit, result.codes[i].dtc);
+      put(out->info, sizeof(out->info), "Type: %s.", category);
+      char search[kLineMax];
+      put(search, sizeof(search), "Its exact meaning: search for \"BMW %s %s\".", unit.name, code);
+      add_line(out, search);
     } else {
       put(out->info, sizeof(out->info), "A BMW code, not described here: search for \"BMW %s %s\".",
           unit.name, code);
@@ -547,15 +613,15 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
   return true;
 }
 
-void code_text(const UnitResult& result, int row, char* out, size_t size, char* causes,
-               size_t causes_size) {
+void code_text(const Unit& unit, const UnitResult& result, int row, char* out, size_t size,
+               char* causes, size_t causes_size) {
   size_t i = 0;
-  char code[7], note[40];
+  char code[7], note[96];
   causes[0] = 0;
   switch (code_row(result, row, &i)) {
     case kCodeRow:
       format_code(result.codes[i].dtc, code);
-      code_note(result.codes[i], note, sizeof(note));
+      code_note(unit, result.codes[i], note, sizeof(note));
       snprintf(out, size, "%s %s%s%s", code, code_state(result.codes[i].status),
                note[0] ? ", " : "", note);
       return;

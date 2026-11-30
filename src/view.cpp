@@ -281,11 +281,11 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
   const int codes = screen.code_rows();
   for (int i = 0; i < codes; ++i) {
     size_t at = 0;
-    char code[7], note[40];
+    char code[7], note[96];
     switch (code_row(result, i, &at)) {
       case kCodeRow:
         format_code(result.codes[at].dtc, code);
-        code_note(result.codes[at], note, sizeof(note));
+        code_note(kUnits[screen.unit()], result.codes[at], note, sizeof(note));
         rows.add(2 + i, false, code, note, code_state(result.codes[at].status),
                  (result.codes[at].status & 0x01) != 0);
         break;
