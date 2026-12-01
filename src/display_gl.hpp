@@ -25,6 +25,9 @@ class DisplayGl {
   /* Before lv_deinit(). */
   void shutdown();
 
+  /* FNV-1a over the buffer, every byte of each pixel. */
+  uint32_t digest() const;
+
   /* For LVGL's flush callback. */
   void flushed(int x1, int y1, int x2, int y2, bool last);
 

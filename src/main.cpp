@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "display_gl.hpp"
+#include "frame_timing.hpp"
 #include "lvgl.h"
 #include "nbt/app/back_gesture.hpp"
 #include "nbt/app/clock.hpp"
@@ -141,6 +142,9 @@ int main(int argc, char** argv) {
     display.draw(width, height);
     video.swap();
   }
+  if (!user) {  // the health check: the desktop's and the car's must be equal (make vm-test)
+    nbt::app::log_info("first frame %08x", display.digest());
+  }
   nbt::app::log_info("ready, %dx%d, caps %s", width, height, lifecycle.bridge_caps());
   if (!lifecycle.send_ready()) return 1;
 
@@ -152,6 +156,7 @@ int main(int argc, char** argv) {
   input.scanner = &scanner;
   input.results = results;
   input.leave = false;
+  diagnostics::FrameTiming timing(kFrameMs);
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
     input.now = now;
@@ -208,10 +213,13 @@ int main(int argc, char** argv) {
     (void)lifecycle.consume_show_requested();
 
     (void)view.show(screen, results, version, !user || scanner.available(), busy);
+    const uint64_t drawing = diagnostics::FrameTiming::now_us();
     lv_timer_handler();
     if (display.take_frame() && user) {
+      const uint64_t drawn = diagnostics::FrameTiming::now_us();
       display.draw(width, height);
       video.swap();
+      timing.frame(drawing, drawn, diagnostics::FrameTiming::now_us());
     }
     const uint64_t spent = nbt::app::monotonic_ms() - now;
     usleep(static_cast<useconds_t>((spent < kFrameMs ? kFrameMs - spent : 1) * 1000));

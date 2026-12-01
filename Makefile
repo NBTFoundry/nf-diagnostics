@@ -178,7 +178,10 @@ guest: $(GUEST_APP)
 # when it starts.
 NATIVE_APP := $(BUILD_DIR)/nbt-$(APP)-native
 NATIVE_COMPILE = $(NBT_QNX_CXX) $(NBT_QNX_CXXFLAGS) $(NBT_QNX_SDK_INC) $(APP_INC) $(APP_CXXFLAGS)
-NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
+# LVGL with NEON in the released form: the same calling convention (softfp);
+# the toolchain's bare-metal target keeps every access aligned, as the head
+# unit requires.
+NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -mfpu=neon -std=gnu99 -O2 -w $(LVGL_DEFS)
 
 $(OBJ_DIR)/native/%.o: %.cpp $(call stamp,native)
 	@mkdir -p $(dir $@)
@@ -227,13 +230,16 @@ endif
 # cleanly. ---
 ifeq ($(FORM),native)
 VM_DIR := $(BUILD_DIR)/vm
-vm-test: $(NATIVE_APP)
+# The car's first frame must be the desktop's, every byte (NEON LVGL there):
+# tools/first_frame.py runs the desktop build's health check for it.
+vm-test: $(NATIVE_APP) $(HOST_APP)
 	@mkdir -p $(VM_DIR)
 	cp $(NATIVE_APP) $(VM_DIR)/nbt-$(APP)
+	frame="$$($(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frame" && \
 	QEMU_RUN_SECS=60 $(NBT_SDK_VM_RUN) \
 		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem nbt-$(APP) &" -c "waitfor /none 10" \
 		-c "slay -s TERM nbt-$(APP)" -c "waitfor /none 2" \
-		-x 'ready, 1280x480' \
+		-x 'ready, 1280x480' -x "$$frame" \
 		$(VM_DIR)/nbt-$(APP)
 else
 VM_RUN := NBT_DATA_DIR=/dev/shmem nbt-runner --nbt-payload /proc/boot/$(notdir $(PAYLOAD))

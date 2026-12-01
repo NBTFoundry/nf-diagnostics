@@ -108,6 +108,7 @@ class CheckLaunchTest(unittest.TestCase):
             app = App(env, ["--ready-fd", str(wfd), "--lease-fd", str(lease_fd)], (wfd, lease_fd))
             os.close(wfd)
             try:
+                app.wait(r"first frame [0-9a-f]{8}")  # make vm-test: the car's must equal it
                 app.wait(r"ready, 1280x480")
                 for _ in range(2):  # ready, then a heartbeat
                     readable, _, _ = select.select([rfd], [], [], 5.0)
