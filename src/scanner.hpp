@@ -50,10 +50,11 @@ class Scanner {
   Scanner& operator=(const Scanner&);
   static void* thread_main(void* self);
   void loop();
+  bool quitting();
   void push(Kind kind, unsigned unit, bool after_clear = false, uint32_t dtc = 0);
   void run(const Job& job);
-  /* The OBD codes of `unit` into `result`: stored, pending, permanent. */
-  void read_obd(const Unit& unit, UnitResult* result);
+  /* The OBD codes of unit `index` into `result`: stored, pending, permanent. */
+  void read_obd(unsigned index, UnitResult* result);
   void read_details(unsigned unit, uint32_t dtc);
   /* 19 <report> <dtc> <record> into `answer` (logged); false without an answer. */
   bool ask_details(const Unit& unit, uint32_t dtc, uint8_t report, uint8_t record, uint8_t* answer,
@@ -66,6 +67,8 @@ class Scanner {
   pthread_cond_t wake_;
   bool running_, quit_, working_;
   bool obd_refused_;  // this NBT Manager does not allow OBD codes (before bridge 1.13)
+  unsigned obd_silent_;    // units whose OBD request got no answer in time, a bit each
+  uint64_t settle_until_;  // until then, a unit not reached through MOST is asked again
   Job queue_[kQueue];
   unsigned head_, count_;
   UnitResult results_[kUnitCount];

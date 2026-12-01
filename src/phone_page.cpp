@@ -18,18 +18,51 @@ int unit_of(const char* id, const char* prefix) {
   return id[n] - '0';
 }
 
+/* A code row's key ("k1120308": code_key() in hexadecimal) back, or 0. */
+uint32_t key_of(const char* key) {
+  if (key[0] != 'k' || !key[1] || strlen(key) > 9) return 0;
+  char* end = NULL;
+  const unsigned long value = strtoul(key + 1, &end, 16);
+  return end && !*end ? static_cast<uint32_t>(value) : 0;
+}
+
+/* `text` in at most NBT_COMPANION_TEXT_MAX bytes, "..." when cut. */
+void fit(const char* text, char out[NBT_COMPANION_TEXT_MAX + 1]) {
+  const size_t n = strlen(text);
+  if (n <= NBT_COMPANION_TEXT_MAX) {
+    memcpy(out, text, n + 1);
+    return;
+  }
+  size_t keep = NBT_COMPANION_TEXT_MAX - 3;
+  while (keep && (static_cast<unsigned char>(text[keep]) & 0xC0) == 0x80) --keep;  // whole UTF-8
+  memcpy(out, text, keep);
+  memcpy(out + keep, "...", 4);
+}
+
 }  // namespace
 
-PhonePage::PhonePage() : unit_(-1), confirm_(-1) {}
+PhonePage::PhonePage() : unit_(-1), confirm_(-1), code_(0), first_(0) {}
 
 bool PhonePage::init() {
   return page_.init();
 }
 
-void PhonePage::show(const UnitResult results[kUnitCount], bool busy) {
+void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& details,
+                     bool busy) {
   if (!page_.available()) return;
   page_.begin();
-  if (unit_ >= 0) {
+  int row = -1;
+  if (unit_ >= 0 && code_) {
+    // The code shown on its own, wherever a read since put it; gone once cleared.
+    const int rows = code_rows(results[unit_]);
+    for (int r = 0; r < rows && row < 0; ++r) {
+      if (code_key(results[unit_], r) == code_) row = r;
+    }
+    if (row < 0) code_ = 0;
+  }
+  if (row >= 0) {
+    code_view(results[unit_], row, details);
+  } else if (unit_ >= 0) {
     unit_view(results[unit_]);
   } else {
     overview(results, busy);
@@ -45,16 +78,14 @@ void PhonePage::overview(const UnitResult results[kUnitCount], bool busy) {
   advice(results, line, sizeof(line));
   if (line[0]) page_.text(line);
   page_.button("read", "Read all units");
+  // A row a unit: tapped, its codes.
   for (unsigned i = 0; i < kUnitCount; ++i) {
-    unit_line(kUnits[i], results[i], line, sizeof(line));
-    page_.text(line);
-    if (code_rows(results[i])) {
-      char id[8], label[32];
-      snprintf(id, sizeof(id), "show%u", i);
-      snprintf(label, sizeof(label), "%s codes", kUnits[i].name);
-      page_.button(id, label);
-    }
+    snprintf(keys_[i], sizeof(keys_[i]), "u%u", i);
+    unit_line(kUnits[i], results[i], texts_[i], sizeof(texts_[i]));
+    rows_[i].key = keys_[i];
+    rows_[i].text = texts_[i];
   }
+  page_.list("units", "Tap a unit for its codes", kUnitCount, 0, rows_, kUnitCount);
 }
 
 void PhonePage::unit_view(const UnitResult& result) {
@@ -65,7 +96,6 @@ void PhonePage::unit_view(const UnitResult& result) {
   explain(result, line, sizeof(line));
   page_.text(line);
   page_.button("back", "All units");
-  unsigned used = 4;  // the widgets so far
   if (confirm_ == unit_) {
     snprintf(line, sizeof(line),
              "Clear every fault code of %s (%s)? Only while the car stands still.", unit.name,
@@ -73,21 +103,21 @@ void PhonePage::unit_view(const UnitResult& result) {
     page_.text(line);
     page_.button("yes", "Clear them");
     page_.button("no", "Keep them");
-    used += 3;
   }
-  // Each code a line, an OBD code its likeliest causes too; then a key to the
-  // states and Clear, which keep their place.
+  // A row a code, tapped: its own view. The phone pages through a long list.
   const int rows = code_rows(result);
-  int row = 0;
-  for (; row < rows; ++row) {
-    code_text(unit, result, row, line, sizeof(line), causes, sizeof(causes));
-    if (used + (causes[0] ? 2 : 1) + 3 > NBT_COMPANION_WIDGETS_MAX) break;
-    used += page_.text(line) ? 1 : 0;
-    if (causes[0]) used += page_.text(causes) ? 1 : 0;
-  }
-  if (row < rows) {
-    snprintf(line, sizeof(line), "And %d more on the car's screen.", rows - row);
-    page_.text(line);
+  if (first_ >= static_cast<unsigned>(rows)) first_ = 0;
+  if (rows) {
+    size_t n = 0;
+    for (int r = static_cast<int>(first_); r < rows && n < kRowsMax; ++r, ++n) {
+      code_text(unit, result, r, texts_[n], sizeof(texts_[n]), causes, sizeof(causes));
+      const uint32_t key = code_key(result, r);
+      snprintf(keys_[n], sizeof(keys_[n]), key ? "k%x" : "more", static_cast<unsigned>(key));
+      rows_[n].key = keys_[n];
+      rows_[n].text = texts_[n];
+    }
+    page_.list("codes", "Tap a code for what it means", static_cast<unsigned>(rows), first_, rows_,
+               n);
   }
   if (result.total) {
     page_.text(
@@ -101,18 +131,59 @@ void PhonePage::unit_view(const UnitResult& result) {
   }
 }
 
-PhonePage::Action PhonePage::next(unsigned* unit) {
+void PhonePage::code_view(const UnitResult& result, int row, const CodeDetails& details) {
+  const Unit& unit = kUnits[unit_];
+  CodePage code;
+  if (!code_page(unit, result, row, &details, &code)) return;
+  char line[NBT_COMPANION_TEXT_MAX + 1], query[64];
+  page_.title(code.title);
+  snprintf(line, sizeof(line), "State: %s.", code.state);
+  page_.text(line);
+  if (code.info[0]) {
+    fit(code.info, line);
+    page_.text(line);
+  }
+  for (int i = 0; i < code.lines; ++i) page_.text(code.line[i]);
+  if (code_search(unit, result, row, query, sizeof(query))) {
+    snprintf(line, sizeof(line), "Search Google: %s", query);
+    page_.search(line, query);
+  }
+  snprintf(line, sizeof(line), "All %s codes", unit.name);
+  page_.button("unit", line);
+  page_.button("back", "All units");
+}
+
+PhonePage::Action PhonePage::next(unsigned* unit, uint32_t* dtc) {
   nbt::app::Companion::Event event;
   while (page_.available() && page_.next(&event)) {
-    nbt::app::log_info("phone: %s", event.id);
+    nbt::app::log_info("phone: %s %s", event.id, event.value);
+    unsigned first = 0;
     if (!strcmp(event.id, "read")) return kReadAll;
-    if (unit_of(event.id, "show") >= 0) {
-      unit_ = unit_of(event.id, "show");
+    if (!strcmp(event.id, "units") && unit_of(event.value, "u") >= 0) {
+      unit_ = unit_of(event.value, "u");
       confirm_ = -1;
+      code_ = 0;
+      first_ = 0;
+    } else if (!strcmp(event.id, "codes") && unit_ >= 0) {
+      if (nbt::app::Companion::window(event, &first)) {
+        first_ = first;
+      } else if (key_of(event.value)) {
+        code_ = key_of(event.value);
+        confirm_ = -1;
+        if (code_ >> 24 == 1) {  // a code of the unit's own: what it keeps of it
+          *unit = static_cast<unsigned>(unit_);
+          *dtc = code_ & 0xFFFFFF;
+          return kDetails;
+        }
+      }
     } else if (!strcmp(event.id, "back")) {
       unit_ = confirm_ = -1;
+      code_ = 0;
+    } else if (!strcmp(event.id, "unit")) {
+      code_ = 0;
     } else if (unit_of(event.id, "clear") >= 0) {
       unit_ = confirm_ = unit_of(event.id, "clear");
+      code_ = 0;
     } else if (!strcmp(event.id, "yes") && confirm_ >= 0) {
       *unit = static_cast<unsigned>(confirm_);
       confirm_ = -1;

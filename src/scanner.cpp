@@ -3,7 +3,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
+#include "nbt/app/clock.hpp"
 #include "nbt/app/log.hpp"
 
 namespace diagnostics {
@@ -29,6 +31,12 @@ UnitResult::State state_of(nbt::app::Diag::Status status) {
 
 // An OBD request: the engine answers at once or not at all.
 const unsigned kObdTimeoutMs = 1500;
+// After a request the head unit's MOST link gave up on, it waits longer than
+// we did and refuses every other unit as busy until then (car, 1 Dec: a
+// gearbox's OBD request, then five units "not reached" within 0.2 s). A unit
+// not reached in that time is asked again until it ends.
+const uint64_t kLinkSettleMs = 6000;
+const unsigned kLinkRetryUs = 250 * 1000;
 
 }  // namespace
 
@@ -38,6 +46,8 @@ Scanner::Scanner()
       quit_(false),
       working_(false),
       obd_refused_(false),
+      obd_silent_(0),
+      settle_until_(0),
       queue_(),
       head_(0),
       count_(0),
@@ -123,6 +133,13 @@ void Scanner::details(unsigned unit, uint32_t dtc) {
   push(kDetails, unit, false, dtc & 0xFFFFFFu);
 }
 
+bool Scanner::quitting() {
+  pthread_mutex_lock(&mutex_);
+  const bool quit = quit_;
+  pthread_mutex_unlock(&mutex_);
+  return quit;
+}
+
 void Scanner::loop() {
   pthread_mutex_lock(&mutex_);
   while (!quit_) {
@@ -173,8 +190,15 @@ void Scanner::run(const Job& job) {
   }
   uint8_t answer[4 * 255 + 1];
   size_t size = 0;
-  const nbt::app::Diag::Status status =
-      diag_.codes(unit.address, kFaultMask, answer, sizeof(answer), &size, &result.nrc);
+  nbt::app::Diag::Status status;
+  for (;;) {
+    status = diag_.codes(unit.address, kFaultMask, answer, sizeof(answer), &size, &result.nrc);
+    if (status != nbt::app::Diag::kNoRoute || diag_.last_via() != nbt::app::Diag::kViaMost ||
+        nbt::app::monotonic_ms() >= settle_until_ || quitting()) {
+      break;
+    }
+    usleep(kLinkRetryUs);  // the MOST link still waits for an earlier answer
+  }
   result.most = diag_.last_via() == nbt::app::Diag::kViaMost;
   if (status != nbt::app::Diag::kOk) {
     result.state = state_of(status);
@@ -183,7 +207,7 @@ void Scanner::run(const Job& job) {
   } else {
     result.state = UnitResult::kRead;
     result.count = parse_codes(answer, size, result.codes, kCodesMax, &result.total);
-    if (unit.obd && !obd_refused_) read_obd(unit, &result);
+    if (unit.obd && !obd_refused_ && !(obd_silent_ & 1u << job.unit)) read_obd(job.unit, &result);
   }
   result.cleared = job.after_clear;
   char text[32];
@@ -194,7 +218,8 @@ void Scanner::run(const Job& job) {
   set(job.unit, result);
 }
 
-void Scanner::read_obd(const Unit& unit, UnitResult* result) {
+void Scanner::read_obd(unsigned index, UnitResult* result) {
+  const Unit& unit = kUnits[index];
   static const ObdKind kKinds[] = {kObdStored, kObdPending, kObdPermanent};
   for (unsigned k = 0; k < sizeof(kKinds) / sizeof(kKinds[0]); ++k) {
     const uint8_t service = obd_service(kKinds[k]);
@@ -213,7 +238,16 @@ void Scanner::read_obd(const Unit& unit, UnitResult* result) {
     if (!ok) {
       nbt::app::log_info("%s: OBD %02X: status %d, answer %02X %02X", unit.name, service,
                          static_cast<int>(status), size ? answer[0] : 0, size > 2 ? answer[2] : 0);
-      // A unit without OBD answers none of them.
+      // A unit without OBD answers none of them. One that answered its own
+      // codes but not this, not even in time, is not asked again: through
+      // the MOST link, its request keeps the link busy a while.
+      if (status == nbt::app::Diag::kTimeout) {
+        obd_silent_ |= 1u << index;
+        if (diag_.last_via() == nbt::app::Diag::kViaMost) {
+          settle_until_ = nbt::app::monotonic_ms() + kLinkSettleMs;
+        }
+        nbt::app::log_info("%s: no OBD answer: not asked again", unit.name);
+      }
       if (kKinds[k] == kObdStored) return;
     }
   }

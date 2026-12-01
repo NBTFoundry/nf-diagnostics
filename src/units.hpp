@@ -144,6 +144,9 @@ struct CodePage {
 /* False when there is no code at `row`. */
 bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDetails* details,
                CodePage* out);
+/* What to search the web for about row `row`: "BMW DME 120308", "BMW P0301";
+ * false (and "") for a row without a code. */
+bool code_search(const Unit& unit, const UnitResult& result, int row, char* out, size_t size);
 /* A code in one line, for the phone: "120308 active, warning light on" or
  * "P0301 OBD stored: Cylinder 1 Misfire Detected"; `causes` the OBD code's
  * likeliest causes ("Likely: ...; ..."), "" when none. */

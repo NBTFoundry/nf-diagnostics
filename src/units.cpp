@@ -465,9 +465,14 @@ void add_details(CodePage* out, const CodeDetails& details) {
     put(line, sizeof(line), "Seen at %s km.", first);
     add_line(out, line);
   }
-  if (details.fault_class == 1) add_line(out, "BMW: have it checked at the next service.");
-  if (details.fault_class == 2) add_line(out, "BMW: have it checked at the next stop.");
-  if (details.fault_class == 4) add_line(out, "BMW: have it checked at once.");
+  // Flags: 1 next service, 2 next stop, 4 at once (an engine computer gave 6).
+  if (details.fault_class > 0 && (details.fault_class & 4)) {
+    add_line(out, "BMW: have it checked at once.");
+  } else if (details.fault_class > 0 && (details.fault_class & 2)) {
+    add_line(out, "BMW: have it checked at the next stop.");
+  } else if (details.fault_class > 0 && (details.fault_class & 1)) {
+    add_line(out, "BMW: have it checked at the next service.");
+  }
   const uint16_t obd = sae_code(details.sae);
   if (obd) {
     char code[6];
@@ -517,8 +522,8 @@ bool parse_snapshot(const uint8_t* answer, size_t size, CodeDetails* details, bo
         if (km > details->km_last) details->km_last = km;
       }
       if (id == 0x1702 && value && value != 0xFFFFFFu && !details->sae) details->sae = value;
-      if (id == 0x1731 && value != 0xFF && static_cast<int>(value) > details->fault_class) {
-        details->fault_class = static_cast<int>(value);
+      if (id == 0x1731 && value != 0xFF) {  // flags: every record's together
+        details->fault_class = static_cast<int>(value) | (details->fault_class > 0 ? details->fault_class : 0);
       }
       at += 2 + length;
     }
@@ -611,6 +616,24 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
   add_causes(out, entry);
   if (entry && entry->mil) add_line(out, "Usually turns the engine warning light on.");
   return true;
+}
+
+bool code_search(const Unit& unit, const UnitResult& result, int row, char* out, size_t size) {
+  size_t i = 0;
+  char code[7];
+  switch (code_row(result, row, &i)) {
+    case kCodeRow:
+      format_code(result.codes[i].dtc, code);
+      put(out, size, "BMW %s %s", unit.name, code);
+      return true;
+    case kObdRow:
+      format_obd(result.obd_codes[i].code, code);
+      put(out, size, "BMW %s", code);
+      return true;
+    default:
+      if (size) out[0] = 0;
+      return false;
+  }
 }
 
 void code_text(const Unit& unit, const UnitResult& result, int row, char* out, size_t size,

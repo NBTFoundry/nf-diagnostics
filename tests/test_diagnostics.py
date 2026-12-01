@@ -175,6 +175,10 @@ class FakeDiagnostics(threading.Thread):
         self.obd_refused = False
         self.route = True  # False: no gateway reached
         self.via = 1  # 2: through the head unit's MOST link
+        # Seconds the MOST link stays busy after an OBD request no unit
+        # answered: every unit is then not reached (car, 1 Dec).
+        self.link_busy = 0.0
+        self.busy_until = 0.0
 
     # A fault's two snapshots in BMW's layout: mileage 45,120 then 46,816 km,
     # time, OBD code P0301 (with a failure type byte), fault class 2, then an
@@ -206,7 +210,7 @@ class FakeDiagnostics(threading.Thread):
             uds = data[6:]
             self.asked.append((ecu, uds))
             status, answer = 1, b""  # no answer in time
-            if not self.route:
+            if not self.route or time.monotonic() < self.busy_until:
                 status = 3
             elif ecu in self.codes and uds == b"\x19\x02\x0d":  # failed, pending, confirmed
                 status = 0
@@ -227,6 +231,8 @@ class FakeDiagnostics(threading.Thread):
                 status, answer = 0, bytes([uds[0] + 0x40, 0])  # none of that kind
             elif ecu in self.codes and len(uds) == 6 and uds[:2] in (b"\x19\x06", b"\x19\x04"):
                 status, answer = 0, self.details(uds[1], uds[2:5], uds[5])
+            if status == 1 and len(uds) == 1 and self.link_busy:
+                self.busy_until = time.monotonic() + self.link_busy
             self.sock.send(struct.pack("<BBHBB", 0x81, ecu, rid, status, self.via) + answer)
 
 
@@ -274,6 +280,18 @@ class FaultCodesTest(unittest.TestCase):
         while text not in self.page():
             if time.monotonic() > deadline:
                 raise AssertionError(f"{text!r} not on the page:\n{self.page()}")
+            time.sleep(0.05)
+
+    def has_row(self, text):
+        """A row of a list on the page: a tab before it, a tab or the line's end after."""
+        page = self.page()
+        return f"\t{text}\t" in page or f"\t{text}\n" in page
+
+    def wait_row(self, text, timeout=10.0):
+        deadline = time.monotonic() + timeout
+        while not self.has_row(text):
+            if time.monotonic() > deadline:
+                raise AssertionError(f"{text!r} not a row of the page:\n{self.page()}")
             time.sleep(0.05)
 
     def launch(self, caps, fixed):
@@ -366,7 +384,7 @@ class FaultCodesTest(unittest.TestCase):
         app.wait(r"diagnostics on, phone page")
         self.tap("read")
         app.wait(r"OBD codes: this NBT Manager does not allow them")
-        self.wait_page("DME (engine): 120308 active, 2A2A00 stored\n")
+        self.wait_row("DME (engine): 120308 active, 2A2A00 stored")
         self.tap("read")
         app.wait(r"BDC: read: state 3")
         time.sleep(0.3)
@@ -402,10 +420,29 @@ class FaultCodesTest(unittest.TestCase):
         app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
         app.wait(r"diagnostics on, phone page")
         self.tap("read")
-        self.wait_page("BDC (body): 801C10 stored, 801C11 stored\n")
+        self.wait_row("BDC (body): 801C10 stored, 801C11 stored")
         self.wait_page("The engine computer does not answer: is the ignition on?")
         self.assertIn("2 fault codes in 1 unit.", self.page())
         app.wait(r"BDC: read: state 2, 2 codes \(2 codes, MOST link\)")
+
+    def test_units_after_a_silent_obd_request_wait_for_the_most_link(self):
+        # Through the head unit's MOST link, the gearbox answers its codes but
+        # not an OBD request; the link then refuses every unit a while.
+        self.car.via = 2
+        self.car.link_busy = 1.0
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"diagnostics on, phone page")
+        self.tap("read")
+        app.wait(r"EGS: no OBD answer: not asked again")
+        app.wait(r"DSC: read: state 2, 1 codes \(1 code, MOST link\)")
+        self.wait_row("DSC (stability): D35A20 pending")
+        app.wait(r"BDC: read: state 3")
+        self.tap("read")
+        app.wait(r"DSC: read: state 2, 1 codes")
+        app.wait(r"BDC: read: state 3")
+        # The gearbox's OBD codes asked once.
+        self.assertEqual([uds for ecu, uds in self.car.asked if ecu == 0x18 and len(uds) == 1], [b"\x03"])
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_no_gateway_is_said_once_read(self):
         self.car.route = False
@@ -413,7 +450,7 @@ class FaultCodesTest(unittest.TestCase):
         app.wait(r"diagnostics on, phone page")
         self.tap("read")
         self.wait_page("No gateway reached.")
-        self.assertIn("DME (engine): no gateway\n", self.page())
+        self.assertTrue(self.has_row("DME (engine): no gateway"), self.page())
 
     def test_codes_read_and_cleared_from_the_phone(self):
         env = {
@@ -430,30 +467,52 @@ class FaultCodesTest(unittest.TestCase):
         self.assertEqual(self.car.asked, [])  # nothing asked before a tap
 
         self.tap("read")
-        self.wait_page("DME (engine): 120308 active, 2A2A00 stored, P0301 OBD, P1234 OBD, P0420 OBD\n")
-        self.wait_page("DSC (stability): D35A20 pending\n")
+        self.wait_row("DME (engine): 120308 active, 2A2A00 stored, P0301 OBD, P1234 OBD, P0420 OBD")
+        self.wait_row("DSC (stability): D35A20 pending")
         self.wait_page("3 fault codes in 2 units.")
-        page = self.page()
-        self.assertIn("EGS (gearbox): no codes\n", page)
-        self.assertIn("ACSM (airbags): no answer\n", page)
-        self.assertIn("button\tshow0\tDME codes\n", page)
-        self.assertNotIn("show2", page)  # nothing to show on the gearbox
+        self.assertTrue(self.has_row("EGS (gearbox): no codes") and self.has_row("ACSM (airbags): no answer"))
+        # Every unit a row the driver taps.
+        self.assertIn("list\tunits\tTap a unit for its codes\t8\t0\tu0\tDME (engine): ", self.page())
         allowed = {0x12, 0x13, 0x18, 0x19, 0x29, 0x01, 0x30, 0x40}
         self.assertEqual({ecu for ecu, _ in self.car.asked}, allowed)
 
-        # The engine's own view: what each code means.
-        self.tap("show0")
+        # The engine's own view: its codes, a row each.
+        self.tap("units", "u0")
         self.wait_page("DME - engine")
-        page = self.page()
-        self.assertIn("2A2A00 stored\n", page)
+        self.assertIn("list\tcodes\tTap a code for what it means\t5\t0\t", self.page())
+        self.assertTrue(self.has_row("2A2A00 stored"))
         # 120308: the engine's air intake and boost range.
-        self.assertIn("120308 active, air intake and boost, warning light on\n", page)
-        self.assertIn("P0301 OBD stored, pending: Cylinder 1 Misfire Detected\n", page)
-        self.assertIn("text\tLikely: Ignition coil of cylinder 1 faulty (coil, connector, ground); Spark plug",
-                      page)
-        self.assertIn("P1234 OBD pending: a code of the car's maker\n", page)
-        self.assertIn("P0420 OBD permanent: Catalyst System Efficiency Below Threshold Bank 1\n", page)
-        self.assertIn("button\tclear0\tClear DME codes\n", page)
+        self.assertTrue(self.has_row("120308 active, air intake and boost, warning light on"))
+        self.assertTrue(self.has_row("P0301 OBD stored, pending: Cylinder 1 Misfire Detected"))
+        self.assertTrue(self.has_row("P1234 OBD pending: a code of the car's maker"))
+        self.assertTrue(self.has_row("P0420 OBD permanent: Catalyst System Efficiency Below Threshold Bank 1"))
+        self.assertIn("button\tclear0\tClear DME codes\n", self.page())
+        # A window further down the list.
+        self.tap("codes", "@3")
+        self.wait_page("list\tcodes\tTap a code for what it means\t5\t3\tk2001234\t")
+
+        # A BMW code's own view: what the unit keeps of it, and a web search.
+        self.tap("codes", "k1120308")
+        self.wait_page("title\tDME - 120308\n")
+        app.wait(r"DME: 120308: seen 5, km 45120-46816, class 2, OBD 030100")
+        self.wait_page("text\tSeen 5 times.\n")
+        page = self.page()
+        self.assertIn("text\tState: active.\n", page)
+        self.assertIn("text\tCylinder 1 Misfire Detected (OBD P0301)\n", page)
+        self.assertIn("text\tBMW: have it checked at the next stop.\n", page)
+        self.assertIn("search\tSearch Google: BMW DME 120308\tBMW DME 120308\n", page)
+        self.tap("unit")
+        self.wait_page("title\tDME - engine\n")
+        # An OBD code's: its likeliest causes; nothing asked of the unit.
+        asked = len(self.car.asked)
+        self.tap("codes", "k2000301")
+        self.wait_page("title\tDME - P0301\n")
+        page = self.page()
+        self.assertIn("text\tLikely cause: Ignition coil of cylinder 1 faulty (coil, connector, ground)", page)
+        self.assertIn("search\tSearch Google: BMW P0301\tBMW P0301\n", page)
+        self.assertEqual(len(self.car.asked), asked)
+        self.tap("unit")
+        self.wait_page("title\tDME - engine\n")
 
         # A clear asks again; while the car moves the manager refuses it.
         self.tap("clear0")
@@ -468,11 +527,11 @@ class FaultCodesTest(unittest.TestCase):
         # The permanent OBD code stays after a clear.
         self.wait_page("1 OBD fault code: choose one for what it means.")
         self.tap("back")
-        self.wait_page("DME (engine): P0420 OBD\n")
+        self.wait_row("DME (engine): P0420 OBD")
         self.wait_page("2 fault codes in 2 units.")
         # A code of BMW's network fault area says so.
-        self.tap("show4")
-        self.wait_page("D35A20 pending, network fault\n")
+        self.tap("units", "u4")
+        self.wait_row("D35A20 pending, network fault")
         clears = [uds for ecu, uds in self.car.asked if uds[:1] == b"\x14"]
         self.assertEqual(len(clears), 2)
         self.assertEqual(app.stop(), 0, app.seen[-20:])

@@ -184,17 +184,21 @@ int main(int argc, char** argv) {
     screen.settle();
     const bool busy = scanner.busy();
     unsigned unit = 0;
-    switch (phone.next(&unit)) {
+    uint32_t dtc = 0;
+    switch (phone.next(&unit, &dtc)) {
       case diagnostics::PhonePage::kReadAll:
         scanner.read_all();
         break;
       case diagnostics::PhonePage::kClear:
         scanner.clear(unit);
         break;
+      case diagnostics::PhonePage::kDetails:
+        scanner.details(unit, dtc);
+        break;
       case diagnostics::PhonePage::kNone:
         break;
     }
-    phone.show(results, busy);  // written only when it changed
+    phone.show(results, details, busy);  // written only when it changed
 
     char status[25];
     diagnostics::overall(results, busy, true, status, sizeof(status));  // at most 24
