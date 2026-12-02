@@ -63,7 +63,8 @@ LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 
 # --- Our sources ---
 APP_SRC := src/main.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
-	src/theme.cpp src/view.cpp src/display_gl.cpp src/obd.cpp src/generated/obd_text.cpp
+	src/theme.cpp src/view.cpp src/display_gl.cpp src/obd.cpp src/fault_text.cpp \
+	src/generated/obd_text.cpp src/generated/fault_text.cpp
 APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer

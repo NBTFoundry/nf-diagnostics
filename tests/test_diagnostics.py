@@ -481,9 +481,13 @@ class FaultCodesTest(unittest.TestCase):
         self.tap("units", "u0")
         self.wait_page("DME - engine")
         self.assertIn("list\tcodes\tTap a code for what it means\t5\t0\t", self.page())
-        self.assertTrue(self.has_row("2A2A00 stored"))
-        # 120308: the engine's air intake and boost range.
-        self.assertTrue(self.has_row("120308 active, air intake and boost, warning light on"))
+        self.assertTrue(
+            self.has_row("2A2A00 stored, Charging pressure actuator for VNT 2, activation: "
+                         "Short circuit to B+"))
+        # 120308: its title from the catalogue, and its warning light.
+        self.assertTrue(self.has_row(
+            "120308 active, Charging pressure control, plausibility Pressure too low, "
+            "warning light on"))
         self.assertTrue(self.has_row("P0301 OBD stored, pending: Cylinder 1 Misfire Detected"))
         self.assertTrue(self.has_row("P1234 OBD pending: a code of the car's maker"))
         self.assertTrue(self.has_row("P0420 OBD permanent: Catalyst System Efficiency Below Threshold Bank 1"))

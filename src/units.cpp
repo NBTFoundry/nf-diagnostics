@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fault_text.hpp"
+
 namespace diagnostics {
 
 /* Their usual addresses on F-series cars, behind the gateway; a car without
@@ -148,8 +150,13 @@ const char* code_category(const Unit& unit, uint32_t dtc) {
 void code_note(const Unit& unit, const Code& code, char* out, size_t size) {
   const uint8_t status = code.status;
   out[0] = 0;
-  const char* category = code_category(unit, code.dtc);
-  if (category) append(out, size, category);
+  const char* title = fault_title(unit.address, code.dtc);
+  if (title) {
+    append(out, size, title);
+  } else {
+    const char* category = code_category(unit, code.dtc);
+    if (category) append(out, size, category);
+  }
   if (status & kWarningLight) append(out, size, out[0] ? ", warning light on" : "warning light on");
   if ((status & kFailedThisCycle) && !(status & kTestFailed)) {
     append(out, size, out[0] ? ", failed this drive" : "failed this drive");
@@ -550,15 +557,25 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
     format_code(result.codes[i].dtc, code);
     snprintf(out->title, sizeof(out->title), "%s - %s", unit.name, code);
     snprintf(out->state, sizeof(out->state), "%s", code_state(status));
-    if (network_code(result.codes[i].dtc)) {
+    const char* title = fault_title(unit.address, result.codes[i].dtc);
+    const char* category = code_category(unit, result.codes[i].dtc);
+    if (title) {
+      put(out->info, sizeof(out->info), "%s", title);
+      if (network_code(result.codes[i].dtc)) {
+        add_line(out, "A signal from another unit was missing or invalid.");
+      } else if (category) {
+        char line[kLineMax];
+        put(line, sizeof(line), "Type: %s.", category);
+        add_line(out, line);
+      }
+    } else if (network_code(result.codes[i].dtc)) {
       put(out->info, sizeof(out->info),
           "Network fault: a signal from another unit was missing or invalid.");
       add_line(out, "Often follows another unit's fault or low battery voltage.");
       char search[kLineMax];
       put(search, sizeof(search), "Its exact signal: search for \"BMW %s %s\".", unit.name, code);
       add_line(out, search);
-    } else if (code_category(unit, result.codes[i].dtc)) {
-      const char* category = code_category(unit, result.codes[i].dtc);
+    } else if (category) {
       put(out->info, sizeof(out->info), "Type: %s.", category);
       char search[kLineMax];
       put(search, sizeof(search), "Its exact meaning: search for \"BMW %s %s\".", unit.name, code);
