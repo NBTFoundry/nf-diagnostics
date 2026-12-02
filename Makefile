@@ -65,8 +65,8 @@ LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 # --- Our sources ---
 APP_SRC := src/main.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
 	src/theme.cpp src/view.cpp src/display_gl.cpp src/obd.cpp src/fault_text.cpp \
-	src/generated/obd_text.cpp src/generated/fault_text.cpp
-APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
+	src/generated/obd_text.cpp
+APP_INC := -I$(BUILD_DIR)/sqlite -Ithird_party/zstd/lib $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
@@ -82,9 +82,12 @@ ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
 APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
 .PHONY: all host test test-asan check-static-init format module guest native native-check vm-test package \
-	notice notice-check fault-assets clean
+	notice notice-check fault-assets package-assets clean
 
 all: host test
+
+# Static catalogue reader and fonts, for every build.
+include runtime.mk
 
 # --- Host (Linux, X11) ---
 $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)
@@ -100,7 +103,7 @@ $(BUILD_DIR)/liblvgl-host.a: $(call lvgl_objs,host)
 	@ar rcs $@ $^
 	@echo "liblvgl-host.a: $(words $^) objects"
 
-$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
+$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_HOST) $(NBT_SDK_FRONT_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 host: $(HOST_APP)
@@ -110,17 +113,17 @@ $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 	@mkdir -p $(dir $@)
 	$(ASAN_COMPILE) -MMD -MP -c $< -o $@
 
-$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
+$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_ASAN) $(NBT_SDK_FRONT_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
-test: host
+test: host $(BUILD_DIR)/fault-probe
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
 		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
 
-test-asan: $(ASAN_APP)
+test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes
+		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues
 
 # Our objects only: LVGL has no C++.
 check-static-init: $(call objs,host,$(APP_SRC))
@@ -164,7 +167,7 @@ $(BUILD_DIR)/liblvgl-mod.a: $(call lvgl_objs,mod)
 	@$(NBT_MOD_AR) rcs $@ $^
 	@echo "liblvgl-mod.a: $(words $^) objects"
 
-MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a
+MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a $(RUNTIME_MOD)
 
 $(MOD_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_module_link,$@,$(MOD_OBJ),$(APP_LICENSE))
@@ -198,7 +201,7 @@ $(BUILD_DIR)/liblvgl-native.a: $(call lvgl_objs,native)
 	@$(NBT_LLVM_BIN)/llvm-ar rcs $@ $^
 	@echo "liblvgl-native.a: $(words $^) objects"
 
-$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(NBT_SDK_FRONT_QNX_LIBS)
+$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(RUNTIME_NATIVE) $(NBT_SDK_FRONT_QNX_LIBS)
 	$(call nbt_qnx_link,$@,$(filter %.o %.a,$^),$(NBT_SDK_QNX_LDLIBS))
 
 $(NATIVE_APP): $(NATIVE_APP)-unstripped
@@ -234,15 +237,15 @@ ifeq ($(FORM),native)
 VM_DIR := $(BUILD_DIR)/vm
 # The car's first frame must be the desktop's, every byte (NEON LVGL there):
 # tools/first_frame.py runs the desktop build's health check for it.
-vm-test: $(NATIVE_APP) $(HOST_APP)
+vm-test: $(NATIVE_APP) $(HOST_APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 	@mkdir -p $(VM_DIR)
 	cp $(NATIVE_APP) $(VM_DIR)/nbt-$(APP)
 	frame="$$($(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frame" && \
 	QEMU_RUN_SECS=60 $(NBT_SDK_VM_RUN) \
-		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem nbt-$(APP) &" -c "waitfor /none 10" \
+		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr nbt-$(APP) &" -c "waitfor /none 10" \
 		-c "slay -s TERM nbt-$(APP)" -c "waitfor /none 2" \
-		-x 'ready, 1280x480' -x "$$frame" \
-		$(VM_DIR)/nbt-$(APP)
+		-x 'ready, 1280x480' -x 'fault titles: fr, English available' -x "$$frame" \
+		$(VM_DIR)/nbt-$(APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 else
 VM_RUN := NBT_DATA_DIR=/dev/shmem nbt-runner --nbt-payload /proc/boot/$(notdir $(PAYLOAD))
 vm-test: $(NBT_SDK_RUNNER) $(PAYLOAD)
@@ -266,12 +269,16 @@ PACKAGE_INPUT ?= $(PAYLOAD)
 PACKAGE := $(BUILD_DIR)/$(APP)-$(APP_VERSION).nbt
 PACKAGE_ARGS := @release/package.args
 
-package: $(PACKAGE_INPUT)
+package-assets:
+	$(PYTHON) tools/prepare_fault_assets.py --out $(BUILD_DIR)/fault-assets
+
+package: $(PACKAGE_INPUT) package-assets
 	@test -f "$(APP_KEY)" || { echo "APP_KEY must name the RSA signing key"; exit 1; }
 	@test -f "$(NBT_MGR_DIR)/tools/package.py" || { echo "NBT_MGR_DIR=$(NBT_MGR_DIR) has no tools/package.py"; exit 1; }
 	rm -f $(PACKAGE)
 	$(PYTHON) $(NBT_MGR_DIR)/tools/package.py $(PACKAGE_ARGS) \
 		--version "$(APP_VERSION)" \
+		--assets $(BUILD_DIR)/fault-assets \
 		--sequence "$(APP_SEQ)" \
 		--key "$(APP_KEY)" \
 		--output $(PACKAGE) \

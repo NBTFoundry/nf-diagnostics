@@ -26,9 +26,23 @@ const uint8_t kTestFailed = 0x01, kFailedThisCycle = 0x02, kPending = 0x04, kCon
               kNotTestedSinceClear = 0x10, kFailedSinceClear = 0x20, kNotTestedThisCycle = 0x40,
               kWarningLight = 0x80;
 
+// Truncation always ends before a UTF-8 code point, including before dots.
+void finish_utf8(char* text, size_t at, bool dots) {
+  while (at && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;
+  if (dots) memcpy(text + at, "...", 4);
+  else text[at] = 0;
+}
 void append(char* out, size_t size, const char* text) {
   const size_t used = strlen(out);
-  if (used + 1 < size) snprintf(out + used, size - used, "%s", text);
+  if (used + 1 >= size) return;
+  const int n = snprintf(out + used, size - used, "%s", text);
+  if (n >= 0 && static_cast<size_t>(n) >= size - used) {
+    // snprintf already wrote a terminator. Inspect the first excluded byte
+    // in the source to determine whether its preceding bytes are incomplete.
+    size_t kept = size - used - 1;
+    while (kept && (static_cast<unsigned char>(text[kept]) & 0xC0) == 0x80) --kept;
+    out[used + kept] = 0;
+  }
 }
 
 /* snprintf, ending with "..." when the text does not fit. */
@@ -37,7 +51,7 @@ void put(char* out, size_t size, const char* format, ...) {
   va_start(args, format);
   const int n = vsnprintf(out, size, format, args);
   va_end(args);
-  if (n >= 0 && static_cast<size_t>(n) >= size && size > 4) memcpy(out + size - 4, "...", 4);
+  if (n >= 0 && static_cast<size_t>(n) >= size && size > 4) finish_utf8(out, size - 4, true);
 }
 
 /* Codes a unit has: its own, or when it lists none, its OBD codes (the same
@@ -451,7 +465,7 @@ void add_causes(CodePage* out, const ObdEntry* entry) {
 
 /* What the unit keeps of its code; its OBD code, when it has one with a
  * text, describes it in `out->info`. */
-void add_details(CodePage* out, const CodeDetails& details) {
+void add_details(CodePage* out, const CodeDetails& details, bool has_title) {
   char line[kLineMax], first[32], last[32];
   if (details.state == CodeDetails::kReading) add_line(out, "Reading what the unit keeps of it...");
   if (details.state != CodeDetails::kRead) return;
@@ -486,7 +500,12 @@ void add_details(CodePage* out, const CodeDetails& details) {
     format_obd(obd, code);
     const ObdEntry* entry = obd_lookup(obd);
     if (entry) {
-      put(out->info, sizeof(out->info), "%s (OBD %s)", obd_title(*entry), code);
+      if (has_title) {
+        put(line, sizeof(line), "%s (OBD %s)", obd_title(*entry), code);
+        add_line(out, line);
+      } else {
+        put(out->info, sizeof(out->info), "%s (OBD %s)", obd_title(*entry), code);
+      }
       add_causes(out, entry);
     } else {
       put(line, sizeof(line), "OBD code %s.", code);
@@ -586,7 +605,7 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
     }
     if (details && details->unit == static_cast<unsigned>(&unit - kUnits) &&
         details->dtc == result.codes[i].dtc) {
-      add_details(out, *details);
+      add_details(out, *details, title != NULL);
     }
     if (status & kTestFailed) {
       add_line(out, "Failing now.");
@@ -656,13 +675,13 @@ bool code_search(const Unit& unit, const UnitResult& result, int row, char* out,
 void code_text(const Unit& unit, const UnitResult& result, int row, char* out, size_t size,
                char* causes, size_t causes_size) {
   size_t i = 0;
-  char code[7], note[96];
+  char code[7], note[384];
   causes[0] = 0;
   switch (code_row(result, row, &i)) {
     case kCodeRow:
       format_code(result.codes[i].dtc, code);
       code_note(unit, result.codes[i], note, sizeof(note));
-      snprintf(out, size, "%s %s%s%s", code, code_state(result.codes[i].status),
+      put(out, size, "%s %s%s%s", code, code_state(result.codes[i].status),
                note[0] ? ", " : "", note);
       return;
     case kMoreRow:

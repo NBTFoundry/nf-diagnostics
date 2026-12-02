@@ -5,15 +5,23 @@
 #include <string.h>
 
 #include "lvgl.h"
+#include "fault_text.hpp"
 #include "nbt/app/log.hpp"
+
+extern "C" {
+extern const lv_font_t fault_font_latin_20, fault_font_latin_24;
+extern const lv_font_t fault_font_sc_20, fault_font_sc_24;
+extern const lv_font_t fault_font_jp_20, fault_font_jp_24;
+}
 
 namespace diagnostics {
 
 namespace {
 
 const lv_font_t* const kTitleFont = &lv_font_montserrat_28;
-const lv_font_t* const kRowFont = &lv_font_montserrat_24;
-const lv_font_t* const kTextFont = &lv_font_montserrat_20;
+lv_font_t row_font, text_font;
+const lv_font_t* const kRowFont = &row_font;
+const lv_font_t* const kTextFont = &text_font;
 // Columns of a row, from its text's left edge: a unit's role, a code's state.
 const int kSecond = 150, kRightWidth = 320, kScrollbar = 6;
 
@@ -194,7 +202,15 @@ View::View(const Palette& colors)
       first_(-1),
       items_(-1),
       available_(false),
-      busy_(false) {}
+      busy_(false) {
+  row_font = lv_font_montserrat_24;
+  text_font = lv_font_montserrat_20;
+  const char* language = fault_language();
+  row_font.fallback = !strcmp(language, "zh") ? &fault_font_sc_24
+      : !strcmp(language, "ja") ? &fault_font_jp_24 : &fault_font_latin_24;
+  text_font.fallback = !strcmp(language, "zh") ? &fault_font_sc_20
+      : !strcmp(language, "ja") ? &fault_font_jp_20 : &fault_font_latin_20;
+}
 
 bool View::show(const Screen& screen, const UnitResult* results, uint64_t version, bool available,
                 bool busy) {
@@ -281,7 +297,7 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
   const int codes = screen.code_rows();
   for (int i = 0; i < codes; ++i) {
     size_t at = 0;
-    char code[7], note[96];
+    char code[7], note[384];
     switch (code_row(result, i, &at)) {
       case kCodeRow:
         format_code(result.codes[at].dtc, code);

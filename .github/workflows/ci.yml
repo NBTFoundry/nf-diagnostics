@@ -32,6 +32,7 @@ jobs:
         with:
           path: app
           submodules: recursive
+          lfs: true
           persist-credentials: false
       - id: pins
         run: |
@@ -63,6 +64,7 @@ jobs:
         with:
           path: app
           submodules: recursive
+          lfs: true
           persist-credentials: false
       - id: pins
         run: |

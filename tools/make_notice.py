@@ -72,6 +72,12 @@ def main():
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
         *lvgl_parts(ROOT / "third_party/lvgl"),
+        "SQLite, statically linked memory database reader (public domain)\n"
+        "https://sqlite.org\n\n" + (ROOT / "third_party/sqlite/LICENSE.md").read_text(),
+        "Zstandard 1.5.7, statically linked decoder (BSD-3-Clause)\n"
+        "https://github.com/facebook/zstd\n\n" + (ROOT / "third_party/zstd/LICENSE").read_text(),
+        "Noto Sans CJK Regular 2.004, title glyphs (SIL OFL 1.1)\n"
+        "https://github.com/notofonts/noto-cjk\n\n" + (ROOT / "src/fonts/OFL-NotoSansCJK.txt").read_text(),
         "OBD-II code titles and likeliest causes (src/generated/obd_text.cpp), from OBDex\n"
         "https://github.com/foerbsnavi/OBDex, " + obdex_commit() + "\n"
         "Data dedicated to the public domain by its contributors (CC0-1.0); its descriptions are\n"
@@ -83,6 +89,7 @@ def main():
         + "picolibc's newlib-derived parts\n\n" + (runtime / "COPYING.NEWLIB").read_text(),
     ]
     text = "\n\n" + RULE.join(p.rstrip("\n") + "\n" for p in parts)
+    text = "\n".join(line.rstrip() for line in text.split("\n"))
     out = ROOT / "legal/NOTICE.txt"
     if "--check" in sys.argv:
         if not out.exists() or out.read_text() != text:

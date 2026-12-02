@@ -13,8 +13,9 @@ zstd frame takes it (same options as its packaging).
 The source databases keep the ids; these files answer one question only —
 the title of `code` at `address` — so they carry none, and the duplicates
 across variants (183k rows for ~127k distinct ones) are dropped. The
-application reads one of them from NBT_ASSETS_DIR and falls back to `en`
-when the language it wants has no file.
+application reads its Manager language from NBT_ASSETS_DIR and falls back
+to `en` when its language or an individual title is missing. Rows for one
+code put its most common title first, with alphabetical ties.
 """
 import argparse
 from pathlib import Path
@@ -44,11 +45,19 @@ def runtime_database(source: Path, path: Path) -> tuple[int, int]:
     src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     out = sqlite3.connect(path)
     out.execute("PRAGMA page_size = 4096")
+    out.execute("PRAGMA temp_store = MEMORY")
     out.execute("CREATE TABLE fault (address INTEGER NOT NULL, code INTEGER NOT NULL,"
                 " title TEXT NOT NULL)")
-    rows = src.execute(
-        "SELECT DISTINCT address, code, title FROM fault_code"
-        " WHERE address IS NOT NULL ORDER BY address, code, title").fetchall()
+    counts = {}
+    for address, code, title, count in src.execute(
+            "SELECT address, code, title, count(*) FROM fault_code"
+            " WHERE address IS NOT NULL GROUP BY address, code, title"):
+        # Single-line UTF-8 titles; keep visible wording and combine variants.
+        title = " ".join(title.replace("\u200b", "").replace("\u200c", "").split())
+        key = address, code, title
+        counts[key] = counts.get(key, 0) + count
+    # The first row of a code is its most common title, then lexical ties.
+    rows = sorted(counts, key=lambda row: (row[0], row[1], -counts[row], row[2]))
     out.executemany("INSERT INTO fault VALUES (?, ?, ?)", rows)
     out.execute("CREATE INDEX idx_fault ON fault(address, code)")
     out.commit()
@@ -95,6 +104,7 @@ def main():
             runtime = Path(temporary) / f"{language}.sqlite"
             rows, raw = runtime_database(source, runtime)
             stored = zstd_file(runtime, args.out / f"{language}.sqlite.zst")
+            runtime.unlink()
             total_rows += rows
             total_zstd += stored
             print(f"{language:6} {rows:7d} rows  {raw / 1048576:5.1f} MiB -> "

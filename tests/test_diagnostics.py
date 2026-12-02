@@ -54,6 +54,7 @@ class App:
 
     def __init__(self, env, args=(), pass_fds=(), fixed=None):
         full = {k: v for k, v in os.environ.items() if not k.startswith("NBT_")}
+        full["NBT_ASSETS_DIR"] = str(ROOT / "data/fault_text/assets")
         full.update(env)
         command = [str(APP), *args]
         if fixed:  # {descriptor number the manager gives: our descriptor}
@@ -295,11 +296,12 @@ class FaultCodesTest(unittest.TestCase):
                 raise AssertionError(f"{text!r} not a row of the page:\n{self.page()}")
             time.sleep(0.05)
 
-    def launch(self, caps, fixed):
+    def launch(self, caps, fixed, language="en"):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp), "NBT_BRIDGE_CAPS": caps,
             "NBT_DIAG_FD": "10", "NBT_COMPANION_FD": "11", "NBT_COMPANION_EVENTS": str(self.events),
+            "NBT_LANGUAGE": language,
         }
         if "controller" in fixed:
             fixed = dict(fixed)
@@ -308,6 +310,28 @@ class FaultCodesTest(unittest.TestCase):
         app = App(env, fixed=fixed)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         return app
+
+    def test_titles_follow_the_manager_language_on_the_phone_and_screen(self):
+        samples = {"en": "Charging pressure", "de": "Ladedruckregelung", "fr": "Régulation",
+                   "it": "Regolazione", "es": "Regulación", "zh": "增压", "ja": "チャージ圧"}
+        for language in samples:
+            with self.subTest(language=language):
+                self.sequence, self.lines = 0, []
+                self.events.write_text("")
+                (self.tmp / "page").write_text("")
+                app = self.launch("show,diag,companion", {10: self.diag_app.fileno(),
+                                  11: self.page_fd}, language=language)
+                app.wait("fault titles: " + language + ", English available")
+                app.wait("ready, 1280x480")
+                self.wait_page("Not read yet.")
+                self.tap("read")
+                self.wait_page("3 fault codes in 2 units.")
+                self.tap("units", "u0")
+                self.wait_page(samples[language])
+                self.tap("codes", "k1120308")
+                self.wait_page("title\tDME - 120308\n")
+                self.wait_page(samples[language])
+                self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_touch_selects_the_engine_and_keeps_the_clear_confirmation(self):
         sender, reader = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -459,6 +483,7 @@ class FaultCodesTest(unittest.TestCase):
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
             "NBT_BRIDGE_CAPS": "show,controller,diag,companion",
             "NBT_DIAG_FD": "10", "NBT_COMPANION_FD": "11", "NBT_COMPANION_EVENTS": str(self.events),
+            "NBT_LANGUAGE": "en",
         }
         app = App(env, fixed={10: self.diag_app.fileno(), 11: self.page_fd})
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())

@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "display_gl.hpp"
+#include "fault_text.hpp"
 #include "frame_timing.hpp"
 #include "lvgl.h"
 #include "nbt/app/back_gesture.hpp"
@@ -99,6 +100,7 @@ int main(int argc, char** argv) {
   if (started != 0) return started;
   nbt::app::log_install_crash_handlers();
   apply_settings(lifecycle);
+  diagnostics::fault_text_open(getenv("NBT_ASSETS_DIR"), getenv("NBT_LANGUAGE"));
 
   // A health check (after an install or an update) has no screen, no input
   // and asks the car nothing.
@@ -228,6 +230,7 @@ int main(int argc, char** argv) {
   scanner.stop();
   display.shutdown();
   lv_deinit();
+  diagnostics::fault_text_close();
   video.shutdown();
   lifecycle.close_fds();
   return 0;

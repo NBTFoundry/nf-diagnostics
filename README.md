@@ -169,3 +169,20 @@ Original NBTFoundry logos and artwork are MPL-2.0; copyright permission for
 artwork does not grant trademark rights or imply endorsement by BMW AG.
 
 See [legal/README.md](legal/README.md) for third-party license notices.
+
+## Fault descriptions
+
+The package includes seven compressed SQLite catalogues: English, German,
+French, Italian, Spanish, Simplified Chinese and Japanese. On launch it reads
+`NBT_LANGUAGE` from NBT Manager (0.20.2 or later); `zh` selects `zh-cn`.
+Missing languages or individual translations fall back to English. A fault
+absent from both catalogues keeps its existing category and web search.
+The interface labels and OBD descriptions are currently English.
+
+The databases remain compressed in `NBT_ASSETS_DIR`. Statically linked SQLite
+and Zstandard open the selected catalogue and English in memory, without
+writing an uncompressed database to disk. `make package-assets` stages only
+these seven languages; source databases retain the translation IDs.
+`make fault-assets` regenerates them; `tools/make_title_fonts.py` generates the
+Latin and CJK fallback glyphs from their complete character sets (Pillow,
+fontTools and Noto Sans CJK Regular 2.004).

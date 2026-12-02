@@ -40,6 +40,7 @@
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_24 1
 #define LV_FONT_MONTSERRAT_28 1
+#define LV_FONT_FMT_TXT_LARGE 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_20
 
 /* Every object is styled by src/view.cpp, in NBT Manager's look: no theme. */

@@ -133,11 +133,11 @@ uint16_t sae_code(uint32_t value);
 /* A code's own page: its title ("DME - 120308"), state, a line saying what it
  * is, then what the unit keeps of it (`details`, when about this code), what
  * its status bits and, for an OBD code, its likeliest causes say, a row each. */
-enum { kPageLines = 12, kLineMax = 120 };
+enum { kPageLines = 16, kLineMax = 120 };
 struct CodePage {
   char title[48];
   char state[40];
-  char info[160];
+  char info[512];
   int lines;
   char line[kPageLines][kLineMax];
 };
