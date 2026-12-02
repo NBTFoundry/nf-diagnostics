@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Writes src/generated/fault_text.cpp: the English title of every fault code
-in the 4.39.20 diagnostic data set, from the error_codes_en.sqlite built for
-it (table `fault_code`: address, code, title_en).
+"""Writes src/generated/fault_text.cpp: the title of every fault code in one
+language, from the database for it in data/fault_text (table `fault_code`:
+fault_id, label_id, address, code, title).
 
-    tools/make_fault_text.py /some/where/error_codes_en.sqlite    # then commit
+    tools/make_fault_text.py [data/fault_text/en.sqlite]    # then commit
 
 A code can mean different things in different variants of one unit: every
 distinct title is kept, the most common first, and the lookup gives the first.
@@ -37,16 +37,16 @@ def literal(text: str) -> str:
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit(__doc__)
-    source = Path(sys.argv[1])
+    source = Path(sys.argv[1]) if len(sys.argv) == 2 else ROOT / "data/fault_text/en.sqlite"
     if not source.is_file():
         sys.exit(f"no database at {source}")
     db = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     counts = {}
     for address, code, title, n in db.execute(
-            "SELECT address, code, title_en, count(*) FROM fault_code"
-            " WHERE address IS NOT NULL GROUP BY address, code, title_en"):
+            "SELECT address, code, title, count(*) FROM fault_code"
+            " WHERE address IS NOT NULL GROUP BY address, code, title"):
         if not 0 <= address <= 0xFF or not 0 <= code <= 0xFFFFFF:
             sys.exit(f"code {address:#x}:{code:#x} out of range")
         key = address << 24 | code
