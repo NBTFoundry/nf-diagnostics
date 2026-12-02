@@ -5,6 +5,7 @@ fault codes through a stand-in for NBT Manager's diagnostics and the phone
 page; the signed package's declaration; the notices being current."""
 
 import os
+import json
 from pathlib import Path
 import re
 import select
@@ -296,13 +297,15 @@ class FaultCodesTest(unittest.TestCase):
                 raise AssertionError(f"{text!r} not a row of the page:\n{self.page()}")
             time.sleep(0.05)
 
-    def launch(self, caps, fixed, language="en"):
+    def launch(self, caps, fixed, language="en", assets=None):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp), "NBT_BRIDGE_CAPS": caps,
             "NBT_DIAG_FD": "10", "NBT_COMPANION_FD": "11", "NBT_COMPANION_EVENTS": str(self.events),
             "NBT_LANGUAGE": language,
         }
+        if assets is not None:
+            env["NBT_ASSETS_DIR"] = str(assets)
         if "controller" in fixed:
             fixed = dict(fixed)
             fixed[8] = fixed.pop("controller")
@@ -311,11 +314,12 @@ class FaultCodesTest(unittest.TestCase):
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         return app
 
-    def test_titles_follow_the_manager_language_on_the_phone_and_screen(self):
+    def test_all_ui_and_fault_details_follow_the_manager_language(self):
         samples = {"en": "Charging pressure", "de": "Ladedruckregelung", "fr": "Régulation",
                    "it": "Regolazione", "es": "Regulación", "zh": "增压", "ja": "チャージ圧"}
         for language in samples:
             with self.subTest(language=language):
+                ui = json.loads((ROOT / "data/ui" / (language + ".json")).read_text())
                 self.sequence, self.lines = 0, []
                 self.events.write_text("")
                 (self.tmp / "page").write_text("")
@@ -323,15 +327,45 @@ class FaultCodesTest(unittest.TestCase):
                                   11: self.page_fd}, language=language)
                 app.wait("fault titles: " + language + ", English available")
                 app.wait("ready, 1280x480")
-                self.wait_page("Not read yet.")
+                self.wait_page(ui["Not read yet."])
+                self.assertIn(ui["Read all units"], self.page())
                 self.tap("read")
-                self.wait_page("3 fault codes in 2 units.")
+                self.wait_page(ui["%u fault codes in %u units."] % (3, 2))
                 self.tap("units", "u0")
                 self.wait_page(samples[language])
                 self.tap("codes", "k1120308")
                 self.wait_page("title\tDME - 120308\n")
+                self.wait_page(ui["Seen %d times."] % 5)
+                separator = {"fr": " ", "de": ".", "it": ".", "es": "."}.get(language, ",")
+                self.assertIn(ui["First seen at %s km, last at %s km."] %
+                              ("45" + separator + "120", "46" + separator + "816"), self.page())
                 self.wait_page(samples[language])
+                self.assertIn(ui["State: %s."] % ui["active"], self.page())
+                self.assertIn(ui["BMW: have it checked at the next stop."], self.page())
+                self.tap("unit")
+                self.wait_page("title\tDME - " + ui["engine"] + "\n")
+                self.tap("clear0")
+                self.wait_page(ui["Clear every fault code of %s (%s)? Only while the car stands still."] % ("DME", ui["engine"]))
+                self.car.moving = True
+                self.tap("yes")
+                self.wait_page(ui["Stop the car, then clear."])
+                self.car.moving = False
                 self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_translated_ui_survives_missing_fault_catalogues(self):
+        ui = json.loads((ROOT / "data/ui/zh.json").read_text())
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(),
+                          11: self.page_fd}, language="zh", assets=self.tmp / "absent")
+        app.wait("fault titles: en, English missing")
+        self.wait_page(ui["Not read yet."])
+        self.tap("read")
+        self.wait_page(ui["%u fault codes in %u units."] % (3, 2))
+        self.tap("units", "u0")
+        self.wait_page("title\tDME - " + ui["engine"] + "\n")
+        self.tap("codes", "k1120308")
+        self.wait_page(ui["Seen %d times."] % 5)
+        self.assertIn(ui["State: %s."] % ui["active"], self.page())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_touch_selects_the_engine_and_keeps_the_clear_confirmation(self):
         sender, reader = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)

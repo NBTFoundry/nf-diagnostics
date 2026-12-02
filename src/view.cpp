@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "view.hpp"
+#include "i18n.hpp"
 
 #include <stdio.h>
 #include <string.h>
@@ -9,16 +10,17 @@
 #include "nbt/app/log.hpp"
 
 extern "C" {
-extern const lv_font_t fault_font_latin_20, fault_font_latin_24;
-extern const lv_font_t fault_font_sc_20, fault_font_sc_24;
-extern const lv_font_t fault_font_jp_20, fault_font_jp_24;
+extern const lv_font_t fault_font_latin_20, fault_font_latin_24, fault_font_latin_28;
+extern const lv_font_t fault_font_sc_20, fault_font_sc_24, fault_font_sc_28;
+extern const lv_font_t fault_font_jp_20, fault_font_jp_24, fault_font_jp_28;
 }
 
 namespace diagnostics {
 
 namespace {
 
-const lv_font_t* const kTitleFont = &lv_font_montserrat_28;
+lv_font_t title_font;
+const lv_font_t* const kTitleFont = &title_font;
 lv_font_t row_font, text_font;
 const lv_font_t* const kRowFont = &row_font;
 const lv_font_t* const kTextFont = &text_font;
@@ -203,13 +205,19 @@ View::View(const Palette& colors)
       items_(-1),
       available_(false),
       busy_(false) {
+  title_font = lv_font_montserrat_28;
   row_font = lv_font_montserrat_24;
   text_font = lv_font_montserrat_20;
-  const char* language = fault_language();
-  row_font.fallback = !strcmp(language, "zh") ? &fault_font_sc_24
-      : !strcmp(language, "ja") ? &fault_font_jp_24 : &fault_font_latin_24;
-  text_font.fallback = !strcmp(language, "zh") ? &fault_font_sc_20
-      : !strcmp(language, "ja") ? &fault_font_jp_20 : &fault_font_latin_20;
+  const char* language = ui_language();
+  title_font.fallback = !strcmp(language, "zh")   ? &fault_font_sc_28
+                        : !strcmp(language, "ja") ? &fault_font_jp_28
+                                                  : &fault_font_latin_28;
+  row_font.fallback = !strcmp(language, "zh")   ? &fault_font_sc_24
+                      : !strcmp(language, "ja") ? &fault_font_jp_24
+                                                : &fault_font_latin_24;
+  text_font.fallback = !strcmp(language, "zh")   ? &fault_font_sc_20
+                       : !strcmp(language, "ja") ? &fault_font_jp_20
+                                                 : &fault_font_latin_20;
 }
 
 bool View::show(const Screen& screen, const UnitResult* results, uint64_t version, bool available,
@@ -229,26 +237,26 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
   busy_ = busy;
   lv_obj_t* root = lv_screen_active();
   if (!available) {
-    page(c_, screen.where(), root, "Diagnostics", NULL,
-         "NBT Manager gives this application no diagnostics: update NBT Manager.");
+    page(c_, screen.where(), root, tr("Diagnostics"), NULL,
+         tr("NBT Manager gives this application no diagnostics: update NBT Manager."));
     return true;
   }
-  char info[160], hint[96];
+  char info[384], hint[256];
   switch (screen.page()) {
     case Screen::kList:
       overall(results, busy, false, info, sizeof(info));
       advice(results, hint, sizeof(hint));
       if (hint[0] && !busy) {
         const size_t used = strlen(info);
-        snprintf(info + used, sizeof(info) - used, " %s", hint);
+        format_text(info + used, sizeof(info) - used, " %s", hint);
       }
-      page(c_, screen.where(), root, "Diagnostics", busy ? "reading..." : NULL, info);
+      page(c_, screen.where(), root, tr("Diagnostics"), busy ? tr("reading...") : NULL, info);
       list(screen, results);
       break;
     case Screen::kUnit: {
       char title[48], state[32];
       const Unit& u = kUnits[screen.unit()];
-      snprintf(title, sizeof(title), "%s - %s", u.name, u.role);
+      format_text(title, sizeof(title), "%s - %s", u.name, tr(u.role));
       summary(results[screen.unit()], state, sizeof(state));
       explain(results[screen.unit()], info, sizeof(info));
       page(c_, screen.where(), root, title, state, info);
@@ -259,7 +267,7 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
       CodePage code;
       if (!code_page(kUnits[screen.unit()], results[screen.unit()], screen.code(), screen.details(),
                      &code)) {
-        page(c_, screen.where(), root, "Diagnostics", NULL, "");  // settle() leaves it
+        page(c_, screen.where(), root, tr("Diagnostics"), NULL, "");  // settle() leaves it
         break;
       }
       page(c_, screen.where(), root, code.title, code.state, code.info);
@@ -268,10 +276,10 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
     }
     case Screen::kConfirm: {
       const Unit& u = kUnits[screen.unit()];
-      snprintf(info, sizeof(info),
-               "Clear every fault code of %s (%s)? Only while the car stands still.", u.name,
-               u.role);
-      page(c_, screen.where(), root, "Clear fault codes", NULL, info);
+      format_text(info, sizeof(info),
+                  tr("Clear every fault code of %s (%s)? Only while the car stands still."), u.name,
+                  tr(u.role));
+      page(c_, screen.where(), root, tr("Clear fault codes"), NULL, info);
       confirm(screen);
       break;
     }
@@ -281,19 +289,19 @@ bool View::show(const Screen& screen, const UnitResult* results, uint64_t versio
 
 void View::list(const Screen& screen, const UnitResult* results) const {
   const Rows rows(c_, screen, lv_screen_active());
-  rows.add(0, true, "Read all units", NULL, NULL);
+  rows.add(0, true, tr("Read all units"), NULL, NULL);
   for (unsigned i = 0; i < kUnitCount; ++i) {
     char text[32];
     summary(results[i], text, sizeof(text));
-    rows.add(static_cast<int>(1 + i), false, kUnits[i].name, kUnits[i].role, text,
+    rows.add(static_cast<int>(1 + i), false, kUnits[i].name, tr(kUnits[i].role), text,
              results[i].state == UnitResult::kRead && results[i].total);
   }
 }
 
 void View::unit(const Screen& screen, const UnitResult& result) const {
   const Rows rows(c_, screen, lv_screen_active());
-  rows.add(0, true, "Read again", NULL, NULL);
-  rows.add(1, true, "Clear codes", NULL, NULL);
+  rows.add(0, true, tr("Read again"), NULL, NULL);
+  rows.add(1, true, tr("Clear codes"), NULL, NULL);
   const int codes = screen.code_rows();
   for (int i = 0; i < codes; ++i) {
     size_t at = 0;
@@ -307,8 +315,8 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
         break;
       case kMoreRow: {
         char more[32];
-        snprintf(more, sizeof(more), "and %u more",
-                 static_cast<unsigned>(result.total - result.count));
+        format_text(more, sizeof(more), tr("and %u more"),
+                    static_cast<unsigned>(result.total - result.count));
         rows.add(2 + i, false, more, NULL, NULL);
         break;
       }
@@ -318,9 +326,9 @@ void View::unit(const Screen& screen, const UnitResult& result) const {
         char kinds[32], state[40];
         format_obd(obd.code, code);
         obd_kinds(obd.kinds, kinds, sizeof(kinds));
-        snprintf(state, sizeof(state), "OBD %s", kinds);
-        rows.add(2 + i, false, code, entry ? obd_title(*entry) : "code of the car's maker", state,
-                 (obd.kinds & (kObdStored | kObdPermanent)) != 0);
+        format_text(state, sizeof(state), "OBD %s", kinds);
+        rows.add(2 + i, false, code, entry ? obd_title(*entry) : tr("code of the car's maker"),
+                 state, (obd.kinds & (kObdStored | kObdPermanent)) != 0);
         break;
       }
       case kNoRow:
@@ -336,8 +344,8 @@ void View::code(const Screen& screen, const CodePage& page) const {
 
 void View::confirm(const Screen& screen) const {
   const Rows rows(c_, screen, lv_screen_active());
-  rows.add(0, false, "No", NULL, NULL);
-  rows.add(1, true, "Yes, clear them", NULL, NULL);
+  rows.add(0, false, tr("No"), NULL, NULL);
+  rows.add(1, true, tr("Yes, clear them"), NULL, NULL);
 }
 
 }  // namespace diagnostics

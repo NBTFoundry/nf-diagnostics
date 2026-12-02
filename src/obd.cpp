@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "obd.hpp"
+#include "i18n.hpp"
 
 #include <stdio.h>
 #include <string.h>
@@ -33,7 +34,7 @@ bool parse_obd(uint8_t service, const uint8_t* answer, size_t size, uint8_t kind
 }
 
 void format_obd(uint16_t code, char out[6]) {
-  snprintf(out, 6, "%c%04X", "PCBU"[code >> 14], static_cast<unsigned>(code & 0x3FFF));
+  format_text(out, 6, "%c%04X", "PCBU"[code >> 14], static_cast<unsigned>(code & 0x3FFF));
 }
 
 uint8_t obd_service(ObdKind kind) {
@@ -41,11 +42,11 @@ uint8_t obd_service(ObdKind kind) {
 }
 
 void obd_kinds(uint8_t kinds, char* out, size_t size) {
-  snprintf(out, size, "%s%s%s%s%s", kinds & kObdStored ? "stored" : "",
-           kinds & kObdStored && kinds & (kObdPending | kObdPermanent) ? ", " : "",
-           kinds & kObdPending ? "pending" : "",
-           kinds & kObdPending && kinds & kObdPermanent ? ", " : "",
-           kinds & kObdPermanent ? "permanent" : "");
+  format_text(out, size, "%s%s%s%s%s", kinds & kObdStored ? tr("stored") : "",
+              kinds & kObdStored && kinds & (kObdPending | kObdPermanent) ? ", " : "",
+              kinds & kObdPending ? tr("pending") : "",
+              kinds & kObdPending && kinds & kObdPermanent ? ", " : "",
+              kinds & kObdPermanent ? tr("permanent") : "");
 }
 
 const ObdEntry* obd_lookup(uint16_t code) {

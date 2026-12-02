@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "phone_page.hpp"
+#include "i18n.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,8 +48,7 @@ bool PhonePage::init() {
   return page_.init();
 }
 
-void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& details,
-                     bool busy) {
+void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& details, bool busy) {
   if (!page_.available()) return;
   page_.begin();
   int row = -1;
@@ -73,36 +73,36 @@ void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& de
 void PhonePage::overview(const UnitResult results[kUnitCount], bool busy) {
   char line[NBT_COMPANION_TEXT_MAX + 1];
   overall(results, busy, false, line, sizeof(line));
-  page_.title("Diagnostics");
+  page_.title(tr("Diagnostics"));
   page_.text(line);
   advice(results, line, sizeof(line));
   if (line[0]) page_.text(line);
-  page_.button("read", "Read all units");
+  page_.button("read", tr("Read all units"));
   // A row a unit: tapped, its codes.
   for (unsigned i = 0; i < kUnitCount; ++i) {
-    snprintf(keys_[i], sizeof(keys_[i]), "u%u", i);
+    format_text(keys_[i], sizeof(keys_[i]), "u%u", i);
     unit_line(kUnits[i], results[i], texts_[i], sizeof(texts_[i]));
     rows_[i].key = keys_[i];
     rows_[i].text = texts_[i];
   }
-  page_.list("units", "Tap a unit for its codes", kUnitCount, 0, rows_, kUnitCount);
+  page_.list("units", tr("Tap a unit for its codes"), kUnitCount, 0, rows_, kUnitCount);
 }
 
 void PhonePage::unit_view(const UnitResult& result) {
   const Unit& unit = kUnits[unit_];
   char line[NBT_COMPANION_TEXT_MAX + 1], causes[NBT_COMPANION_TEXT_MAX + 1];
-  snprintf(line, sizeof(line), "%s - %s", unit.name, unit.role);
+  format_text(line, sizeof(line), "%s - %s", unit.name, tr(unit.role));
   page_.title(line);
   explain(result, line, sizeof(line));
   page_.text(line);
-  page_.button("back", "All units");
+  page_.button("back", tr("All units"));
   if (confirm_ == unit_) {
-    snprintf(line, sizeof(line),
-             "Clear every fault code of %s (%s)? Only while the car stands still.", unit.name,
-             unit.role);
+    format_text(line, sizeof(line),
+                tr("Clear every fault code of %s (%s)? Only while the car stands still."),
+                unit.name, tr(unit.role));
     page_.text(line);
-    page_.button("yes", "Clear them");
-    page_.button("no", "Keep them");
+    page_.button("yes", tr("Clear them"));
+    page_.button("no", tr("Keep them"));
   }
   // A row a code, tapped: its own view. The phone pages through a long list.
   const int rows = code_rows(result);
@@ -112,21 +112,21 @@ void PhonePage::unit_view(const UnitResult& result) {
     for (int r = static_cast<int>(first_); r < rows && n < kRowsMax; ++r, ++n) {
       code_text(unit, result, r, texts_[n], sizeof(texts_[n]), causes, sizeof(causes));
       const uint32_t key = code_key(result, r);
-      snprintf(keys_[n], sizeof(keys_[n]), key ? "k%x" : "more", static_cast<unsigned>(key));
+      format_text(keys_[n], sizeof(keys_[n]), key ? "k%x" : "more", static_cast<unsigned>(key));
       rows_[n].key = keys_[n];
       rows_[n].text = texts_[n];
     }
-    page_.list("codes", "Tap a code for what it means", static_cast<unsigned>(rows), first_, rows_,
-               n);
+    page_.list("codes", tr("Tap a code for what it means"), static_cast<unsigned>(rows), first_,
+               rows_, n);
   }
   if (result.total) {
     page_.text(
-        "active: failing now. stored: failed before, not now. pending: seen, not confirmed.");
+        tr("active: failing now. stored: failed before, not now. pending: seen, not confirmed."));
   }
   if (rows && confirm_ < 0) {
     char id[8], label[32];
-    snprintf(id, sizeof(id), "clear%d", unit_);
-    snprintf(label, sizeof(label), "Clear %s codes", unit.name);
+    format_text(id, sizeof(id), "clear%d", unit_);
+    format_text(label, sizeof(label), tr("Clear %s codes"), unit.name);
     page_.button(id, label);
   }
 }
@@ -137,7 +137,7 @@ void PhonePage::code_view(const UnitResult& result, int row, const CodeDetails& 
   if (!code_page(unit, result, row, &details, &code)) return;
   char line[NBT_COMPANION_TEXT_MAX + 1], query[64];
   page_.title(code.title);
-  snprintf(line, sizeof(line), "State: %s.", code.state);
+  format_text(line, sizeof(line), tr("State: %s."), code.state);
   page_.text(line);
   if (code.info[0]) {
     fit(code.info, line);
@@ -145,12 +145,12 @@ void PhonePage::code_view(const UnitResult& result, int row, const CodeDetails& 
   }
   for (int i = 0; i < code.lines; ++i) page_.text(code.line[i]);
   if (code_search(unit, result, row, query, sizeof(query))) {
-    snprintf(line, sizeof(line), "Search Google: %s", query);
+    format_text(line, sizeof(line), tr("Search Google: %s"), query);
     page_.search(line, query);
   }
-  snprintf(line, sizeof(line), "All %s codes", unit.name);
+  format_text(line, sizeof(line), tr("All %s codes"), unit.name);
   page_.button("unit", line);
-  page_.button("back", "All units");
+  page_.button("back", tr("All units"));
 }
 
 PhonePage::Action PhonePage::next(unsigned* unit, uint32_t* dtc) {

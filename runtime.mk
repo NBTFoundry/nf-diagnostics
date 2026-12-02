@@ -42,3 +42,8 @@ $(BUILD_DIR)/fault-probe: tests/fault_probe.cpp $(OBJ_DIR)/host/src/fault_text.o
 	$(HOST_COMPILE) $^ -lm -o $@
 $(BUILD_DIR)/fault-probe-asan: tests/fault_probe.cpp $(OBJ_DIR)/asan/src/fault_text.o $(RUNTIME_ASAN) $(BUILD_DIR)/liblvgl-host.a
 	$(ASAN_COMPILE) $^ -lm -o $@
+
+$(BUILD_DIR)/ui-probe: tests/ui_probe.cpp $(OBJ_DIR)/host/src/i18n.o $(OBJ_DIR)/host/src/generated/ui_text.o
+	$(HOST_COMPILE) $^ -o $@
+$(BUILD_DIR)/ui-probe-asan: tests/ui_probe.cpp $(OBJ_DIR)/asan/src/i18n.o $(OBJ_DIR)/asan/src/generated/ui_text.o
+	$(ASAN_COMPILE) $^ -o $@

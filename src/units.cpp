@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "units.hpp"
+#include "i18n.hpp"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -29,8 +30,10 @@ const uint8_t kTestFailed = 0x01, kFailedThisCycle = 0x02, kPending = 0x04, kCon
 // Truncation always ends before a UTF-8 code point, including before dots.
 void finish_utf8(char* text, size_t at, bool dots) {
   while (at && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;
-  if (dots) memcpy(text + at, "...", 4);
-  else text[at] = 0;
+  if (dots)
+    memcpy(text + at, "...", 4);
+  else
+    text[at] = 0;
 }
 void append(char* out, size_t size, const char* text) {
   const size_t used = strlen(out);
@@ -49,7 +52,7 @@ void append(char* out, size_t size, const char* text) {
 void put(char* out, size_t size, const char* format, ...) {
   va_list args;
   va_start(args, format);
-  const int n = vsnprintf(out, size, format, args);
+  const int n = vsnprintf(out, size, tr(format), args);
   va_end(args);
   if (n >= 0 && static_cast<size_t>(n) >= size && size > 4) finish_utf8(out, size - 4, true);
 }
@@ -61,9 +64,9 @@ unsigned unit_codes(const UnitResult& result) {
 }
 
 void obd_state(uint8_t kinds, char* out, size_t size) {
-  char text[32];
+  char text[64];
   obd_kinds(kinds, text, sizeof(text));
-  snprintf(out, size, "OBD %s", text);
+  format_text(out, size, "OBD %s", text);
 }
 
 void add_line(CodePage* page, const char* text) {
@@ -91,11 +94,11 @@ size_t parse_codes(const uint8_t* data, size_t size, Code* out, size_t max, size
 }
 
 void format_code(uint32_t dtc, char out[7]) {
-  snprintf(out, 7, "%06X", static_cast<unsigned>(dtc & 0xFFFFFFu));
+  format_text(out, 7, "%06X", static_cast<unsigned>(dtc & 0xFFFFFFu));
 }
 
 const char* code_state(uint8_t status) {
-  return status & kTestFailed ? "active" : status & kConfirmed ? "stored" : "pending";
+  return status & kTestFailed ? tr("active") : status & kConfirmed ? tr("stored") : tr("pending");
 }
 
 bool network_code(uint32_t dtc) {
@@ -150,12 +153,12 @@ const CodeRange kEngineRanges[] = {
 }  // namespace
 
 const char* code_category(const Unit& unit, uint32_t dtc) {
-  if (network_code(dtc)) return "network fault";
-  if (dtc >= 0x020000u && dtc <= 0x02FFFFu) return "the unit itself (coding, memory, supply)";
+  if (network_code(dtc)) return tr("network fault");
+  if (dtc >= 0x020000u && dtc <= 0x02FFFFu) return tr("the unit itself (coding, memory, supply)");
   if (unit.address != 0x12 && unit.address != 0x13) return NULL;
   for (size_t i = 0; i < sizeof(kEngineRanges) / sizeof(kEngineRanges[0]); ++i) {
     if (dtc >= kEngineRanges[i].first && dtc <= kEngineRanges[i].last) {
-      return kEngineRanges[i].category;
+      return tr(kEngineRanges[i].category);
     }
   }
   return NULL;
@@ -171,52 +174,53 @@ void code_note(const Unit& unit, const Code& code, char* out, size_t size) {
     const char* category = code_category(unit, code.dtc);
     if (category) append(out, size, category);
   }
-  if (status & kWarningLight) append(out, size, out[0] ? ", warning light on" : "warning light on");
+  if (status & kWarningLight)
+    append(out, size, out[0] ? tr(", warning light on") : tr("warning light on"));
   if ((status & kFailedThisCycle) && !(status & kTestFailed)) {
-    append(out, size, out[0] ? ", failed this drive" : "failed this drive");
+    append(out, size, out[0] ? tr(", failed this drive") : tr("failed this drive"));
   }
 }
 
 void summary(const UnitResult& result, char* out, size_t size) {
   switch (result.state) {
     case UnitResult::kNotRead:
-      snprintf(out, size, "not read");
+      format_text(out, size, tr("not read"));
       return;
     case UnitResult::kReading:
-      snprintf(out, size, "reading...");
+      format_text(out, size, tr("reading..."));
       return;
     case UnitResult::kClearing:
-      snprintf(out, size, "clearing...");
+      format_text(out, size, tr("clearing..."));
       return;
     case UnitResult::kNoAnswer:
-      snprintf(out, size, "no answer");
+      format_text(out, size, tr("no answer"));
       return;
     case UnitResult::kRefused:
-      snprintf(out, size, "refused (%02X)", result.nrc);
+      format_text(out, size, tr("refused (%02X)"), result.nrc);
       return;
     case UnitResult::kNoRoute:
-      snprintf(out, size, result.most ? "not reached" : "no gateway");
+      format_text(out, size, result.most ? tr("not reached") : tr("no gateway"));
       return;
     case UnitResult::kBusy:
-      snprintf(out, size, "gateway busy");
+      format_text(out, size, tr("gateway busy"));
       return;
     case UnitResult::kNotParked:
-      snprintf(out, size, "stop the car to clear");
+      format_text(out, size, tr("stop the car to clear"));
       return;
     case UnitResult::kFailed:
-      snprintf(out, size, "failed");
+      format_text(out, size, tr("failed"));
       return;
     case UnitResult::kRead:
       break;
   }
   if (!result.total && result.obd_count) {
-    snprintf(out, size, "%u OBD code%s", static_cast<unsigned>(result.obd_count),
-             result.obd_count == 1 ? "" : "s");
+    format_text(out, size, trn(tr("%u OBD code"), tr("%u OBD codes"), result.obd_count),
+                static_cast<unsigned>(result.obd_count));
   } else if (!result.total) {
-    snprintf(out, size, result.cleared ? "cleared, no codes" : "no codes");
+    format_text(out, size, result.cleared ? tr("cleared, no codes") : tr("no codes"));
   } else {
-    snprintf(out, size, "%u code%s", static_cast<unsigned>(result.total),
-             result.total == 1 ? "" : "s");
+    format_text(out, size, trn(tr("%u code"), tr("%u codes"), result.total),
+                static_cast<unsigned>(result.total));
   }
 }
 
@@ -235,22 +239,26 @@ void overall(const UnitResult* results, bool busy, bool brief, char* out, size_t
     }
   }
   if (busy) {
-    snprintf(out, size, brief ? "Reading..." : "Reading the car...");
+    format_text(out, size, brief ? tr("Reading...") : tr("Reading the car..."));
   } else if (codes) {
     if (brief) {
-      snprintf(out, size, "%u fault code%s", codes, codes == 1 ? "" : "s");
+      format_text(out, size, trn(tr("%u fault code"), tr("%u fault codes"), codes), codes);
     } else {
-      snprintf(out, size, "%u fault code%s in %u unit%s.", codes, codes == 1 ? "" : "s", units,
-               units == 1 ? "" : "s");
+      format_text(
+          out, size,
+          codes == 1
+              ? trn(tr("%u fault code in %u unit."), tr("%u fault code in %u units."), units)
+              : trn(tr("%u fault codes in %u unit."), tr("%u fault codes in %u units."), units),
+          codes, units);
     }
   } else if (read) {
-    snprintf(out, size, brief ? "No fault codes" : "No fault codes.");
+    format_text(out, size, brief ? tr("No fault codes") : tr("No fault codes."));
   } else if (failed && unrouted == failed) {
-    snprintf(out, size, brief ? "No gateway" : "No gateway reached.");
+    format_text(out, size, brief ? tr("No gateway") : tr("No gateway reached."));
   } else if (failed) {
-    snprintf(out, size, brief ? "No answer" : "No unit answered.");
+    format_text(out, size, brief ? tr("No answer") : tr("No unit answered."));
   } else {
-    snprintf(out, size, brief ? "Not read" : "Not read yet.");
+    format_text(out, size, brief ? tr("Not read") : tr("Not read yet."));
   }
 }
 
@@ -271,58 +279,64 @@ void advice(const UnitResult* results, char* out, size_t size) {
   const bool silent = engine.state == UnitResult::kNoAnswer ||
                       (engine.state == UnitResult::kNoRoute && (engine.most || answered));
   if (silent) {
-    snprintf(out, size, "The engine computer does not answer: is the ignition on?");
+    format_text(out, size, tr("The engine computer does not answer: is the ignition on?"));
   } else if (answered && tried) {
-    snprintf(out, size, most ? "Read through the head unit." : "Read through the car's gateway.");
+    format_text(out, size,
+                most ? tr("Read through the head unit.") : tr("Read through the car's gateway."));
   }
 }
 
 void explain(const UnitResult& result, char* out, size_t size) {
   switch (result.state) {
     case UnitResult::kNotRead:
-      snprintf(out, size, "Not read yet.");
+      format_text(out, size, tr("Not read yet."));
       return;
     case UnitResult::kReading:
-      snprintf(out, size, "Reading...");
+      format_text(out, size, tr("Reading..."));
       return;
     case UnitResult::kClearing:
-      snprintf(out, size, "Clearing...");
+      format_text(out, size, tr("Clearing..."));
       return;
     case UnitResult::kNoAnswer:
-      snprintf(out, size, "No answer: this car may not have it, or the ignition is off.");
+      format_text(out, size, tr("No answer: this car may not have it, or the ignition is off."));
       return;
     case UnitResult::kRefused:
-      snprintf(out, size, "The unit refused the request (code %02X).", result.nrc);
+      format_text(out, size, tr("The unit refused the request (code %02X)."), result.nrc);
       return;
     case UnitResult::kNoRoute:
-      snprintf(out, size,
-               result.most ? "Not reached through the head unit: is the ignition on?"
-                           : "NBT Manager reached no gateway.");
+      format_text(out, size,
+                  result.most ? tr("Not reached through the head unit: is the ignition on?")
+                              : tr("NBT Manager reached no gateway."));
       return;
     case UnitResult::kBusy:
-      snprintf(out, size, "Another tester holds the car's gateway.");
+      format_text(out, size, tr("Another tester holds the car's gateway."));
       return;
     case UnitResult::kNotParked:
-      snprintf(out, size, "Stop the car, then clear.");
+      format_text(out, size, tr("Stop the car, then clear."));
       return;
     case UnitResult::kFailed:
-      snprintf(out, size, "The request failed.");
+      format_text(out, size, tr("The request failed."));
       return;
     case UnitResult::kRead:
       break;
   }
   const unsigned codes = unit_codes(result);
   if (!codes) {
-    snprintf(out, size, result.cleared ? "Cleared: no fault codes left." : "No fault codes.");
+    format_text(out, size,
+                result.cleared ? tr("Cleared: no fault codes left.") : tr("No fault codes."));
   } else {
-    snprintf(out, size, "%u %sfault code%s: choose one for what it means.", codes,
-             result.total ? "" : "OBD ", codes == 1 ? "" : "s");
+    format_text(out, size,
+                result.total ? trn(tr("%u fault code: choose one for what it means."),
+                                   tr("%u fault codes: choose one for what it means."), codes)
+                             : trn(tr("%u OBD fault code: choose one for what it means."),
+                                   tr("%u OBD fault codes: choose one for what it means."), codes),
+                codes);
   }
 }
 
 void unit_line(const Unit& unit, const UnitResult& result, char* out, size_t size) {
-  char text[32];
-  snprintf(out, size, "%s (%s): ", unit.name, unit.role);
+  char text[64];
+  format_text(out, size, "%s (%s): ", unit.name, tr(unit.role));
   if (result.state != UnitResult::kRead || !unit_codes(result)) {
     summary(result, text, sizeof(text));
     append(out, size, text);
@@ -331,19 +345,19 @@ void unit_line(const Unit& unit, const UnitResult& result, char* out, size_t siz
   const int rows = code_rows(result);
   for (int row = 0; row < rows; ++row) {
     size_t i = 0;
-    char code[7], item[24];
+    char code[7], item[64];
     switch (code_row(result, row, &i)) {
       case kCodeRow:
         format_code(result.codes[i].dtc, code);
-        snprintf(item, sizeof(item), "%s%s %s", row ? ", " : "", code,
-                 code_state(result.codes[i].status));
+        format_text(item, sizeof(item), "%s%s %s", row ? ", " : "", code,
+                    code_state(result.codes[i].status));
         break;
       case kObdRow:
         format_obd(result.obd_codes[i].code, code);
-        snprintf(item, sizeof(item), "%s%s OBD", row ? ", " : "", code);
+        format_text(item, sizeof(item), "%s%s OBD", row ? ", " : "", code);
         break;
       default:  // more than it keeps
-        snprintf(item, sizeof(item), "...");
+        format_text(item, sizeof(item), "...");
         break;
     }
     // Room for this one and a "..." after it.
@@ -441,14 +455,20 @@ bool same_code(const uint8_t* answer, size_t size, uint8_t report, const CodeDet
          be(answer + 2, 3) == (details.dtc & 0xFFFFFFu);
 }
 
-/* "46,816". */
+/* Mileage grouping follows the selected UI language. */
 void format_km(long km, char* out, size_t size) {
+  const char* language = ui_language();
+  const char* group =
+      !strcmp(language, "fr")                                                           ? " "
+      : (!strcmp(language, "de") || !strcmp(language, "it") || !strcmp(language, "es")) ? "."
+                                                                                        : ",";
   if (km >= 1000000) {
-    snprintf(out, size, "%ld,%03ld,%03ld", km / 1000000, km / 1000 % 1000, km % 1000);
+    format_text(out, size, "%ld%s%03ld%s%03ld", km / 1000000, group, km / 1000 % 1000, group,
+                km % 1000);
   } else if (km >= 1000) {
-    snprintf(out, size, "%ld,%03ld", km / 1000, km % 1000);
+    format_text(out, size, "%ld%s%03ld", km / 1000, group, km % 1000);
   } else {
-    snprintf(out, size, "%ld", km);
+    format_text(out, size, "%ld", km);
   }
 }
 
@@ -457,7 +477,7 @@ void add_causes(CodePage* out, const ObdEntry* entry) {
   for (const char* cause = entry ? obd_causes(*entry) : ""; *cause;) {
     const size_t length = strcspn(cause, "\n");
     char line[kLineMax];
-    put(line, sizeof(line), "Likely cause: %.*s", static_cast<int>(length), cause);
+    put(line, sizeof(line), tr("Likely cause: %.*s"), static_cast<int>(length), cause);
     add_line(out, line);
     cause += length + (cause[length] ? 1 : 0);
   }
@@ -467,32 +487,33 @@ void add_causes(CodePage* out, const ObdEntry* entry) {
  * text, describes it in `out->info`. */
 void add_details(CodePage* out, const CodeDetails& details, bool has_title) {
   char line[kLineMax], first[32], last[32];
-  if (details.state == CodeDetails::kReading) add_line(out, "Reading what the unit keeps of it...");
+  if (details.state == CodeDetails::kReading)
+    add_line(out, tr("Reading what the unit keeps of it..."));
   if (details.state != CodeDetails::kRead) return;
   if (details.occurrences >= 0) {
     put(line, sizeof(line),
-        details.occurrences >= 255 ? "Seen %d times or more."
-        : details.occurrences == 1 ? "Seen %d time."
-                                   : "Seen %d times.",
+        details.occurrences >= 255 ? tr("Seen %d times or more.")
+        : details.occurrences == 1 ? tr("Seen %d time.")
+                                   : tr("Seen %d times."),
         details.occurrences);
     add_line(out, line);
   }
   format_km(details.km_first, first, sizeof(first));
   format_km(details.km_last, last, sizeof(last));
   if (details.km_first >= 0 && details.km_last > details.km_first) {
-    put(line, sizeof(line), "First seen at %s km, last at %s km.", first, last);
+    put(line, sizeof(line), tr("First seen at %s km, last at %s km."), first, last);
     add_line(out, line);
   } else if (details.km_first >= 0) {
-    put(line, sizeof(line), "Seen at %s km.", first);
+    put(line, sizeof(line), tr("Seen at %s km."), first);
     add_line(out, line);
   }
   // Flags: 1 next service, 2 next stop, 4 at once (an engine computer gave 6).
   if (details.fault_class > 0 && (details.fault_class & 4)) {
-    add_line(out, "BMW: have it checked at once.");
+    add_line(out, tr("BMW: have it checked at once."));
   } else if (details.fault_class > 0 && (details.fault_class & 2)) {
-    add_line(out, "BMW: have it checked at the next stop.");
+    add_line(out, tr("BMW: have it checked at the next stop."));
   } else if (details.fault_class > 0 && (details.fault_class & 1)) {
-    add_line(out, "BMW: have it checked at the next service.");
+    add_line(out, tr("BMW: have it checked at the next service."));
   }
   const uint16_t obd = sae_code(details.sae);
   if (obd) {
@@ -508,7 +529,7 @@ void add_details(CodePage* out, const CodeDetails& details, bool has_title) {
       }
       add_causes(out, entry);
     } else {
-      put(line, sizeof(line), "OBD code %s.", code);
+      put(line, sizeof(line), tr("OBD code %s."), code);
       add_line(out, line);
     }
   }
@@ -549,7 +570,8 @@ bool parse_snapshot(const uint8_t* answer, size_t size, CodeDetails* details, bo
       }
       if (id == 0x1702 && value && value != 0xFFFFFFu && !details->sae) details->sae = value;
       if (id == 0x1731 && value != 0xFF) {  // flags: every record's together
-        details->fault_class = static_cast<int>(value) | (details->fault_class > 0 ? details->fault_class : 0);
+        details->fault_class =
+            static_cast<int>(value) | (details->fault_class > 0 ? details->fault_class : 0);
       }
       at += 2 + length;
     }
@@ -574,83 +596,85 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
   if (kind == kCodeRow) {
     const uint8_t status = result.codes[i].status;
     format_code(result.codes[i].dtc, code);
-    snprintf(out->title, sizeof(out->title), "%s - %s", unit.name, code);
-    snprintf(out->state, sizeof(out->state), "%s", code_state(status));
+    format_text(out->title, sizeof(out->title), "%s - %s", unit.name, code);
+    format_text(out->state, sizeof(out->state), "%s", code_state(status));
     const char* title = fault_title(unit.address, result.codes[i].dtc);
     const char* category = code_category(unit, result.codes[i].dtc);
     if (title) {
       put(out->info, sizeof(out->info), "%s", title);
       if (network_code(result.codes[i].dtc)) {
-        add_line(out, "A signal from another unit was missing or invalid.");
+        add_line(out, tr("A signal from another unit was missing or invalid."));
       } else if (category) {
         char line[kLineMax];
-        put(line, sizeof(line), "Type: %s.", category);
+        put(line, sizeof(line), tr("Type: %s."), category);
         add_line(out, line);
       }
     } else if (network_code(result.codes[i].dtc)) {
       put(out->info, sizeof(out->info),
-          "Network fault: a signal from another unit was missing or invalid.");
-      add_line(out, "Often follows another unit's fault or low battery voltage.");
+          tr("Network fault: a signal from another unit was missing or invalid."));
+      add_line(out, tr("Often follows another unit's fault or low battery voltage."));
       char search[kLineMax];
-      put(search, sizeof(search), "Its exact signal: search for \"BMW %s %s\".", unit.name, code);
+      put(search, sizeof(search), tr("Its exact signal: search for \"BMW %s %s\"."), unit.name,
+          code);
       add_line(out, search);
     } else if (category) {
-      put(out->info, sizeof(out->info), "Type: %s.", category);
+      put(out->info, sizeof(out->info), tr("Type: %s."), category);
       char search[kLineMax];
-      put(search, sizeof(search), "Its exact meaning: search for \"BMW %s %s\".", unit.name, code);
+      put(search, sizeof(search), tr("Its exact meaning: search for \"BMW %s %s\"."), unit.name,
+          code);
       add_line(out, search);
     } else {
-      put(out->info, sizeof(out->info), "A BMW code, not described here: search for \"BMW %s %s\".",
-          unit.name, code);
+      put(out->info, sizeof(out->info),
+          tr("A BMW code, not described here: search for \"BMW %s %s\"."), unit.name, code);
     }
     if (details && details->unit == static_cast<unsigned>(&unit - kUnits) &&
         details->dtc == result.codes[i].dtc) {
       add_details(out, *details, title != NULL);
     }
     if (status & kTestFailed) {
-      add_line(out, "Failing now.");
-      if (status & kConfirmed) add_line(out, "Confirmed: kept in the unit's memory.");
+      add_line(out, tr("Failing now."));
+      if (status & kConfirmed) add_line(out, tr("Confirmed: kept in the unit's memory."));
     } else if (status & kConfirmed) {
-      add_line(out, "Not failing now: kept in memory since it failed.");
+      add_line(out, tr("Not failing now: kept in memory since it failed."));
     }
     if ((status & kPending) && !(status & kConfirmed)) {
-      add_line(out, "Pending: seen, not confirmed yet.");
+      add_line(out, tr("Pending: seen, not confirmed yet."));
     }
     if ((status & kFailedThisCycle) && !(status & kTestFailed)) {
-      add_line(out, "Failed earlier during this drive.");
+      add_line(out, tr("Failed earlier during this drive."));
     }
-    if (status & kWarningLight) add_line(out, "It asks for a warning light.");
+    if (status & kWarningLight) add_line(out, tr("It asks for a warning light."));
     if ((status & kFailedSinceClear) && !(status & (kTestFailed | kConfirmed))) {
-      add_line(out, "Failed since the codes were last cleared.");
+      add_line(out, tr("Failed since the codes were last cleared."));
     }
     if (status & kNotTestedSinceClear) {
-      add_line(out, "Not fully tested since the codes were last cleared.");
+      add_line(out, tr("Not fully tested since the codes were last cleared."));
     }
-    if (status & kNotTestedThisCycle) add_line(out, "Not tested yet during this drive.");
+    if (status & kNotTestedThisCycle) add_line(out, tr("Not tested yet during this drive."));
     char raw[24];
-    snprintf(raw, sizeof(raw), "Status byte %02X.", status);
+    format_text(raw, sizeof(raw), tr("Status byte %02X."), status);
     add_line(out, raw);
     return true;
   }
   if (kind != kObdRow) return false;
   const ObdCode& obd = result.obd_codes[i];
   format_obd(obd.code, code);
-  snprintf(out->title, sizeof(out->title), "%s - %s", unit.name, code);
+  format_text(out->title, sizeof(out->title), "%s - %s", unit.name, code);
   obd_state(obd.kinds, out->state, sizeof(out->state));
   const ObdEntry* entry = obd_lookup(obd.code);
   if (entry) {
     put(out->info, sizeof(out->info), "%s", obd_title(*entry));
   } else {
     put(out->info, sizeof(out->info),
-        "A code of the car's maker, not described here: search for \"BMW %s\".", code);
+        tr("A code of the car's maker, not described here: search for \"BMW %s\"."), code);
   }
-  if (obd.kinds & kObdStored) add_line(out, "Stored: confirmed by the unit.");
-  if (obd.kinds & kObdPending) add_line(out, "Pending: seen once, not confirmed yet.");
+  if (obd.kinds & kObdStored) add_line(out, tr("Stored: confirmed by the unit."));
+  if (obd.kinds & kObdPending) add_line(out, tr("Pending: seen once, not confirmed yet."));
   if (obd.kinds & kObdPermanent) {
-    add_line(out, "Permanent: clearing keeps it until the unit sees the repair work.");
+    add_line(out, tr("Permanent: clearing keeps it until the unit sees the repair work."));
   }
   add_causes(out, entry);
-  if (entry && entry->mil) add_line(out, "Usually turns the engine warning light on.");
+  if (entry && entry->mil) add_line(out, tr("Usually turns the engine warning light on."));
   return true;
 }
 
@@ -681,11 +705,11 @@ void code_text(const Unit& unit, const UnitResult& result, int row, char* out, s
     case kCodeRow:
       format_code(result.codes[i].dtc, code);
       code_note(unit, result.codes[i], note, sizeof(note));
-      put(out, size, "%s %s%s%s", code, code_state(result.codes[i].status),
-               note[0] ? ", " : "", note);
+      put(out, size, "%s %s%s%s", code, code_state(result.codes[i].status), note[0] ? ", " : "",
+          note);
       return;
     case kMoreRow:
-      snprintf(out, size, "and %u more", static_cast<unsigned>(result.total - result.count));
+      format_text(out, size, tr("and %u more"), static_cast<unsigned>(result.total - result.count));
       return;
     case kObdRow: {
       const ObdCode& obd = result.obd_codes[i];
@@ -693,7 +717,7 @@ void code_text(const Unit& unit, const UnitResult& result, int row, char* out, s
       format_obd(obd.code, code);
       obd_state(obd.kinds, note, sizeof(note));
       put(out, size, "%s %s: %s", code, note,
-          entry ? obd_title(*entry) : "a code of the car's maker");
+          entry ? obd_title(*entry) : tr("a code of the car's maker"));
       if (!entry || !*obd_causes(*entry)) return;
       char list[256];  // the causes, "; " between them
       size_t n = 0;
@@ -702,7 +726,7 @@ void code_text(const Unit& unit, const UnitResult& result, int row, char* out, s
         list[n++] = *c == '\n' ? ' ' : *c;
       }
       list[n] = 0;
-      put(causes, causes_size, "Likely: %s", list);
+      put(causes, causes_size, tr("Likely: %s"), list);
       return;
     }
     case kNoRow:

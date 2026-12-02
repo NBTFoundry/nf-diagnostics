@@ -149,6 +149,11 @@ def main():
                 chars = {c for (title,) in db.execute("SELECT title FROM fault") for c in title
                          if ord(c) > 126 and ord(c) != 0xB0 and ord(c) != 0x2022}
             needs["sc" if language == "zh-cn" else "jp" if language == "ja" else "latin"].update(chars)
+    from ui_text import load
+    for code, catalog in load().items():
+        face = "sc" if code == "zh" else "jp" if code == "ja" else "latin"
+        needs[face].update(c for text in catalog.values() for c in text
+                           if ord(c) > 126 and c not in "°•")
     needs["sc"].update(needs["latin"])
     needs["jp"].update(needs["latin"])
     OUT.mkdir(exist_ok=True)
@@ -159,7 +164,7 @@ def main():
         if missing:
             raise SystemExit("Noto lacks: " + repr(sorted(missing)))
         manifest["characters"][face] = "".join(sorted(chars))
-        for size in (20, 24):
+        for size in (20, 24, 28):
             drawn = font.at(size)
             glyphs = [(ord(c),) + render(font, drawn, c, size) for c in sorted(chars)]
             metrics = line_metrics(font, glyphs, size)

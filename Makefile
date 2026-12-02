@@ -63,9 +63,9 @@ lvgl_objs = $(patsubst $(LVGL_PATH)/%.c,$(OBJ_DIR)/$(1)/lvgl/%.o,$(LVGL_SRC))
 LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 
 # --- Our sources ---
-APP_SRC := src/main.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
+APP_SRC := src/main.cpp src/i18n.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
 	src/theme.cpp src/view.cpp src/display_gl.cpp src/obd.cpp src/fault_text.cpp \
-	src/generated/obd_text.cpp
+	src/generated/obd_text.cpp src/generated/ui_text.cpp
 APP_INC := -I$(BUILD_DIR)/sqlite -Ithird_party/zstd/lib $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -82,7 +82,7 @@ ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
 APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
 .PHONY: all host test test-asan check-static-init format module guest native native-check vm-test package \
-	notice notice-check fault-assets package-assets clean
+	notice notice-check fault-assets package-assets vm-languages clean
 
 all: host test
 
@@ -117,13 +117,13 @@ $(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
-test: host $(BUILD_DIR)/fault-probe
+test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
 		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
 
-test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan
+test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues
+		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues -k Ui
 
 # Our objects only: LVGL has no C++.
 check-static-init: $(call objs,host,$(APP_SRC))
@@ -240,7 +240,7 @@ VM_DIR := $(BUILD_DIR)/vm
 vm-test: $(NATIVE_APP) $(HOST_APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 	@mkdir -p $(VM_DIR)
 	cp $(NATIVE_APP) $(VM_DIR)/nbt-$(APP)
-	frame="$$($(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frame" && \
+	frame="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frame" && \
 	QEMU_RUN_SECS=60 $(NBT_SDK_VM_RUN) \
 		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr nbt-$(APP) &" -c "waitfor /none 10" \
 		-c "slay -s TERM nbt-$(APP)" -c "waitfor /none 2" \
@@ -257,6 +257,10 @@ vm-test: $(NBT_SDK_RUNNER) $(PAYLOAD)
 		-x 'ready, 1280x480' -x 'fake-gl: closed: [1-9][0-9]* frames' \
 		$^
 endif
+
+# Every translated header and status line, including full CJK glyph rendering.
+vm-languages: $(NATIVE_APP) $(HOST_APP)
+	$(PYTHON) tools/check_language_frames.py --host $(HOST_APP) --native $(NATIVE_APP) --sdk $(NBT_SDK_ROOT)
 
 # --- The fault title assets: one compressed runtime database per language,
 # from data/fault_text (git LFS; --assets of the package writer takes the

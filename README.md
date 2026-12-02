@@ -177,7 +177,9 @@ French, Italian, Spanish, Simplified Chinese and Japanese. On launch it reads
 `NBT_LANGUAGE` from NBT Manager (0.21.0 or later); `zh` selects `zh-cn`.
 Missing languages or individual translations fall back to English. A fault
 absent from both catalogues keeps its existing category and web search.
-The interface labels and OBD descriptions are currently English.
+The screen and phone interface, fault states, occurrence counts, mileage history,
+and clearing confirmations follow the same language. Generic OBD descriptions
+and likely causes currently retain their English source text.
 
 The databases remain compressed in `NBT_ASSETS_DIR`. Statically linked SQLite
 and Zstandard open the selected catalogue and English in memory, without
@@ -186,3 +188,9 @@ these seven languages; source databases retain the translation IDs.
 `make fault-assets` regenerates them; `tools/make_title_fonts.py` generates the
 Latin and CJK fallback glyphs from their complete character sets (Pillow,
 fontTools and Noto Sans CJK Regular 2.004).
+
+The interface catalogues are `data/ui/<language>.json`, with English text as
+stable keys. `python3 tools/ui_text.py` validates printf arguments and generates
+the C++ table; `make test` checks all seven languages and font coverage.
+Regenerate title fonts after editing translations. `make vm-languages` checks
+that every language draws identical pixels on the desktop and QNX ARM.

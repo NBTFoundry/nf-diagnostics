@@ -11,6 +11,7 @@
 
 #include "display_gl.hpp"
 #include "fault_text.hpp"
+#include "i18n.hpp"
 #include "frame_timing.hpp"
 #include "lvgl.h"
 #include "nbt/app/back_gesture.hpp"
@@ -100,6 +101,7 @@ int main(int argc, char** argv) {
   if (started != 0) return started;
   nbt::app::log_install_crash_handlers();
   apply_settings(lifecycle);
+  diagnostics::set_language(lifecycle.language());
   diagnostics::fault_text_open(lifecycle.assets_dir(), lifecycle.language());
 
   // A health check (after an install or an update) has no screen, no input
@@ -107,7 +109,8 @@ int main(int argc, char** argv) {
   nbt::app::VideoEgl video;
   const bool user = lifecycle.is_user_mode();
   if (user) {
-    const nbt::app::VideoConfig window = {"Diagnostics", kPanelWidth, kPanelHeight};
+    const nbt::app::VideoConfig window = {diagnostics::tr("Diagnostics"), kPanelWidth,
+                                          kPanelHeight};
     if (!video.init(lifecycle.surface_id(), &window)) {
       nbt::app::log_info("no window: the car will not show it");
       return 1;

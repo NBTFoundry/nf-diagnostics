@@ -19,7 +19,8 @@ def main(app):
     with tempfile.TemporaryDirectory() as data:
         lease = os.open(os.path.join(data, "lease"), os.O_CREAT | os.O_RDWR, 0o600)
         ready_read, ready_write = os.pipe()
-        env = {"NBT_LAUNCH": "check", "NBT_DATA_DIR": data, "PATH": os.environ.get("PATH", "")}
+        env = {"NBT_LAUNCH": "check", "NBT_DATA_DIR": data, "PATH": os.environ.get("PATH", ""),
+               "NBT_LANGUAGE": os.environ.get("NBT_LANGUAGE", "en")}
         proc = subprocess.Popen([app, "--ready-fd", str(ready_write), "--lease-fd", str(lease)],
                                 env=env, pass_fds=(ready_write, lease), stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE)
