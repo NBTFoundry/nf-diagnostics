@@ -25,3 +25,13 @@ The files are in git LFS, so a plain clone gets pointers:
 ```sh
 git lfs pull -I data/fault_text
 ```
+
+## Package assets
+
+`assets/<language>.sqlite.zst` are what the application reads from
+`NBT_ASSETS_DIR`: one compressed database of `fault(address, code, title)`,
+deduplicated over the variants, with no ids. Seven languages for now — `en`,
+`de`, `fr`, `it`, `es`, `zh-cn`, `ja` — and the application falls back to
+`en` when the language it wants has no file. Regenerate with
+`tools/make_fault_assets.py` (`make fault-assets`) after the databases
+change; they are in git LFS too.

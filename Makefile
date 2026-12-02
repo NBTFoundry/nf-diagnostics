@@ -14,6 +14,7 @@
 #                     the runner; native-check: its imports exist on the car
 #   vm-test           FORM's payload in the SDK's VM
 #   package           FORM's signed package (APP_KEY; APP_VERSION, APP_SEQ)
+#   fault-assets      the fault title assets (data/fault_text/assets, git LFS)
 #   format, clean
 SHELL := /bin/bash
 
@@ -81,7 +82,7 @@ ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
 APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
 .PHONY: all host test test-asan check-static-init format module guest native native-check vm-test package \
-	notice notice-check clean
+	notice notice-check fault-assets clean
 
 all: host test
 
@@ -253,6 +254,12 @@ vm-test: $(NBT_SDK_RUNNER) $(PAYLOAD)
 		-x 'ready, 1280x480' -x 'fake-gl: closed: [1-9][0-9]* frames' \
 		$^
 endif
+
+# --- The fault title assets: one compressed runtime database per language,
+# from data/fault_text (git LFS; --assets of the package writer takes the
+# folder). ---
+fault-assets:
+	$(PYTHON) tools/make_fault_assets.py
 
 # --- The signed package: release/package.args describes it. ---
 PACKAGE_INPUT ?= $(PAYLOAD)
