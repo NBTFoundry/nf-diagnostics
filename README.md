@@ -174,7 +174,7 @@ See [legal/README.md](legal/README.md) for third-party license notices.
 
 The package includes seven compressed SQLite catalogues: English, German,
 French, Italian, Spanish, Simplified Chinese and Japanese. On launch it reads
-`NBT_LANGUAGE` from NBT Manager (0.20.2 or later); `zh` selects `zh-cn`.
+`NBT_LANGUAGE` from NBT Manager (0.21.0 or later); `zh` selects `zh-cn`.
 Missing languages or individual translations fall back to English. A fault
 absent from both catalogues keeps its existing category and web search.
 The interface labels and OBD descriptions are currently English.

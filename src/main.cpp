@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
   if (started != 0) return started;
   nbt::app::log_install_crash_handlers();
   apply_settings(lifecycle);
-  diagnostics::fault_text_open(getenv("NBT_ASSETS_DIR"), getenv("NBT_LANGUAGE"));
+  diagnostics::fault_text_open(lifecycle.assets_dir(), lifecycle.language());
 
   // A health check (after an install or an update) has no screen, no input
   // and asks the car nothing.

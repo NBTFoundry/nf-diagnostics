@@ -42,7 +42,7 @@ jobs:
 
   release:
     needs: pins
-    uses: NBTFoundry/manager/.github/workflows/app-release.yml@9231a105acf67504b0fd57243cbe36509b45879d # manager 0.20.1: compressed package assets
+    uses: NBTFoundry/manager/.github/workflows/app-release.yml@aa991d31902fb8fa55fb565e5db0c5952d4ad4af # manager 0.21.0: compressed assets and app language
     permissions:
       contents: write
       packages: read

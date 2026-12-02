@@ -149,7 +149,7 @@ MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
 # The SPDX licence of every linked object, upstream's and ours ("LicenseRef-X
 # AND MPL-2.0"): the link checks it, and refuses GPL or LGPL code in a module.
-APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1
+APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1 AND BSD-3-Clause AND blessing
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -fno-exceptions \
 	-fno-rtti $(APP_INC)
 MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
