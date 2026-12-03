@@ -611,8 +611,8 @@ class FaultCodesTest(unittest.TestCase):
         self.assertTrue(ours.recv(8192))
         started = time.monotonic()
         self.assertEqual(app.stop(), 0, app.seen[-20:])
-        self.assertLess(time.monotonic() - started, 2.5)
-        self.assertIn(b"still busy while closing", app.buf)
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertNotIn(b"still busy while closing", app.buf)
 
 
 class PackageTest(unittest.TestCase):

@@ -93,6 +93,9 @@ bool Scanner::stop(unsigned wait_ms) {
   pthread_mutex_lock(&mutex_);
   quit_ = true;
   pthread_cond_broadcast(&wake_);
+  pthread_mutex_unlock(&mutex_);
+  diag_.cancel();
+  pthread_mutex_lock(&mutex_);
   if (wait_ms > 0 && !done_) {
     const struct timespec until = deadline_ms(wait_ms);
     while (!done_) {
