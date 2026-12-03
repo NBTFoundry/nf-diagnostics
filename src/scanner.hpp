@@ -20,7 +20,9 @@ class Scanner {
   ~Scanner();
   /* False without the capability (and then every job is ignored). */
   bool start();
-  void stop();
+  /* Stops the thread, waiting up to `wait_ms` (0: until joined). Returns
+   * true when the thread has joined. */
+  bool stop(unsigned wait_ms = 0);
   bool available() const { return running_; }
 
   void read_all();
@@ -65,7 +67,7 @@ class Scanner {
   pthread_t thread_;
   pthread_mutex_t mutex_;
   pthread_cond_t wake_;
-  bool running_, quit_, working_;
+  bool running_, quit_, done_, working_;
   bool obd_refused_;  // this NBT Manager does not allow OBD codes (before bridge 1.13)
   unsigned obd_silent_;    // units whose OBD request got no answer in time, a bit each
   uint64_t settle_until_;  // until then, a unit not reached through MOST is asked again

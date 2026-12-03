@@ -111,7 +111,7 @@ make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<versi
 
 `release/package.args` describes the package: the id, the capabilities and
 the settings. `release/sdk.ref` is the SDK commit CI and releases build
-against (after SDK 0.4.0: the path of a diagnostic answer). `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
+against ([SDK 0.6.0](https://github.com/NBTFoundry/sdk/releases/tag/v0.6.0)). `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
 lags.
 
 ## Your own key

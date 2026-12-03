@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "scanner.hpp"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "nbt/app/clock.hpp"
@@ -11,6 +13,18 @@
 namespace diagnostics {
 
 namespace {
+
+struct timespec deadline_ms(unsigned ms) {
+  struct timespec until;
+  clock_gettime(CLOCK_REALTIME, &until);
+  until.tv_sec += ms / 1000u;
+  until.tv_nsec += static_cast<long>(ms % 1000u) * 1000000L;
+  if (until.tv_nsec >= 1000000000L) {
+    until.tv_sec += 1;
+    until.tv_nsec -= 1000000000L;
+  }
+  return until;
+}
 
 UnitResult::State state_of(nbt::app::Diag::Status status) {
   switch (status) {
@@ -44,6 +58,7 @@ Scanner::Scanner()
     : thread_(),
       running_(false),
       quit_(false),
+      done_(false),
       working_(false),
       obd_refused_(false),
       obd_silent_(0),
@@ -67,20 +82,29 @@ Scanner::~Scanner() {
 bool Scanner::start() {
   if (running_ || !diag_.init()) return false;
   quit_ = false;
+  done_ = false;
   if (pthread_create(&thread_, NULL, &Scanner::thread_main, this)) return false;
   running_ = true;
   return true;
 }
 
-void Scanner::stop() {
-  if (!running_) return;
+bool Scanner::stop(unsigned wait_ms) {
+  if (!running_) return true;
   pthread_mutex_lock(&mutex_);
   quit_ = true;
-  pthread_cond_signal(&wake_);
+  pthread_cond_broadcast(&wake_);
+  if (wait_ms > 0 && !done_) {
+    const struct timespec until = deadline_ms(wait_ms);
+    while (!done_) {
+      if (pthread_cond_timedwait(&wake_, &mutex_, &until) == ETIMEDOUT) break;
+    }
+  }
+  const bool finished = wait_ms == 0 || done_;
   pthread_mutex_unlock(&mutex_);
-  // A request in flight ends within its timeout and margin.
+  if (!finished) return false;
   pthread_join(thread_, NULL);
   running_ = false;
+  return true;
 }
 
 void* Scanner::thread_main(void* self) {
@@ -156,6 +180,8 @@ void Scanner::loop() {
     pthread_mutex_lock(&mutex_);
     working_ = false;
   }
+  done_ = true;
+  pthread_cond_broadcast(&wake_);
   pthread_mutex_unlock(&mutex_);
 }
 
@@ -199,6 +225,7 @@ void Scanner::run(const Job& job) {
     }
     usleep(kLinkRetryUs);  // the MOST link still waits for an earlier answer
   }
+  if (quitting()) return;
   result.most = diag_.last_via() == nbt::app::Diag::kViaMost;
   if (status != nbt::app::Diag::kOk) {
     result.state = state_of(status);
@@ -222,6 +249,7 @@ void Scanner::read_obd(unsigned index, UnitResult* result) {
   const Unit& unit = kUnits[index];
   static const ObdKind kKinds[] = {kObdStored, kObdPending, kObdPermanent};
   for (unsigned k = 0; k < sizeof(kKinds) / sizeof(kKinds[0]); ++k) {
+    if (quitting()) return;
     const uint8_t service = obd_service(kKinds[k]);
     uint8_t answer[256];
     size_t size = 0;
@@ -291,6 +319,7 @@ void Scanner::read_details(unsigned index, uint32_t dtc) {
   if (ask_details(unit, dtc, 0x06, 0xFF, answer, sizeof(answer), &size)) {
     any = parse_extended(answer, size, &details) || any;
   }
+  if (quitting()) return;
   bool complete = false;
   if (ask_details(unit, dtc, 0x04, 0xFF, answer, sizeof(answer), &size)) {
     any = parse_snapshot(answer, size, &details, &complete) || any;
@@ -298,6 +327,7 @@ void Scanner::read_details(unsigned index, uint32_t dtc) {
   // An identifier of the unit's own hides the records after it: each record
   // alone then, until the unit has no more.
   for (uint8_t record = 1; any && !complete && record <= 8; ++record) {
+    if (quitting()) return;
     bool whole = false;
     if (!ask_details(unit, dtc, 0x04, record, answer, sizeof(answer), &size) ||
         !parse_snapshot(answer, size, &details, &whole)) {

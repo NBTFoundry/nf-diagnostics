@@ -230,11 +230,19 @@ int main(int argc, char** argv) {
     usleep(static_cast<useconds_t>((spent < kFrameMs ? kFrameMs - spent : 1) * 1000));
   }
 
-  scanner.stop();
+  nbt::app::log_stage("closing");
+  lifecycle.send_ready();
+  const bool scanner_stopped = scanner.stop(1200);
   display.shutdown();
   lv_deinit();
   diagnostics::fault_text_close();
   video.shutdown();
+  if (!scanner_stopped) {
+    nbt::app::log_info("scanner: still busy while closing; finishing exit");
+    lifecycle.close_fds();
+    fflush(NULL);
+    _exit(0);
+  }
   lifecycle.close_fds();
   return 0;
 }

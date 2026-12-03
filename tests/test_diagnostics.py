@@ -600,6 +600,20 @@ class FaultCodesTest(unittest.TestCase):
         self.assertEqual(len(clears), 2)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
+    def test_closing_does_not_hang_on_a_silent_diag_channel(self):
+        ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        ours.settimeout(5)
+        self.addCleanup(ours.close)
+        app = self.launch("show,controller,diag,companion", {10: theirs.fileno(), 11: self.page_fd})
+        theirs.close()
+        app.wait(r"diagnostics on, phone page on")
+        self.tap("read")
+        self.assertTrue(ours.recv(8192))
+        started = time.monotonic()
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertIn(b"still busy while closing", app.buf)
+
 
 class PackageTest(unittest.TestCase):
     def test_the_package_declares_its_bridge_and_settings(self):
