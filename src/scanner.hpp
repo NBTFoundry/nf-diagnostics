@@ -62,13 +62,18 @@ class Scanner {
   bool ask_details(const Unit& unit, uint32_t dtc, uint8_t report, uint8_t record, uint8_t* answer,
                    size_t capacity, size_t* size);
   void set(unsigned unit, const UnitResult& result);
+  /* Once a run: the head unit's own parts list (0x63, 22 F101), logged as it
+   * came for the compatibility tables. Not shown: what it says is not known
+   * well enough yet. */
+  void log_head_unit();
 
   nbt::app::Diag diag_;
   pthread_t thread_;
   pthread_mutex_t mutex_;
   pthread_cond_t wake_;
   bool running_, quit_, done_, working_;
-  bool obd_refused_;  // this NBT Manager does not allow OBD codes (before bridge 1.13)
+  bool obd_refused_;
+  bool head_unit_logged_;  // this NBT Manager does not allow OBD codes (before bridge 1.13)
   unsigned obd_silent_;    // units whose OBD request got no answer in time, a bit each
   uint64_t settle_until_;  // until then, a unit not reached through MOST is asked again
   Job queue_[kQueue];

@@ -13,15 +13,16 @@ diagnostics
 --compat
 nbt_6.5_armv7
 --bridge
-1.10
+1.20
 --bridge-uses
 show,controller
 --bridge-optional
 status,live-settings,diag,companion,touch
 # Airbags, DME, second DME, gearbox, transfer case, DSC, steering, body
-# (src/units.cpp), in ascending order.
+# (src/units.cpp), then the head unit's parts list, read and logged once
+# (src/scanner.cpp); in ascending order. Nine rules need bridge 1.20.
 --bridge-diag
-01:codes+clear,12:codes+clear,13:codes+clear,18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear
+01:codes+clear,12:codes+clear,13:codes+clear,18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,63:read
 # Settings: key|Label|default|choices, at most 12.
 --setting
 debug_log|Debug log|off|off,on

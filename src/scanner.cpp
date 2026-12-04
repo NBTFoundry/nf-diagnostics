@@ -61,6 +61,7 @@ Scanner::Scanner()
       done_(false),
       working_(false),
       obd_refused_(false),
+      head_unit_logged_(false),
       obd_silent_(0),
       settle_until_(0),
       queue_(),
@@ -188,7 +189,26 @@ void Scanner::loop() {
   pthread_mutex_unlock(&mutex_);
 }
 
+void Scanner::log_head_unit() {
+  head_unit_logged_ = true;
+  uint8_t answer[512];
+  size_t size = 0;
+  uint8_t nrc = 0;
+  const nbt::app::Diag::Status status =
+      diag_.read(0x63, 0xf101, answer, sizeof(answer), &size, &nrc);
+  nbt::app::log_info("head unit: 22 F101: status %d, nrc %02X, %u bytes (%s)",
+                     static_cast<int>(status), nrc, static_cast<unsigned>(size),
+                     diag_.last_via() == nbt::app::Diag::kViaMost ? "MOST" : "gateway");
+  for (size_t at = 0; status == nbt::app::Diag::kOk && at < size; at += 64) {
+    char hex[2 * 64 + 1];
+    const size_t n = size - at < 64 ? size - at : 64;
+    for (size_t i = 0; i < n; ++i) snprintf(hex + 2 * i, 3, "%02X", answer[at + i]);
+    nbt::app::log_info("head unit: F101 +%u: %s", static_cast<unsigned>(at), hex);
+  }
+}
+
 void Scanner::run(const Job& job) {
+  if (!head_unit_logged_) log_head_unit();
   const Unit& unit = kUnits[job.unit];
   if (job.kind == kDetails) {
     read_details(job.unit, job.dtc);

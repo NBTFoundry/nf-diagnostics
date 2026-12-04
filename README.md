@@ -26,7 +26,7 @@ of BMW AG.
 
 ## Touch screen
 
-Tap a row to open a unit or choose an action; drag up or down to move through a long list. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back, and out of the application from the list. This package requires bridge 1.10.
+Tap a row to open a unit or choose an action; drag up or down to move through a long list. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back, and out of the application from the list. This package requires bridge 1.20 (NBT Manager 0.26.0 or later).
 
 ## What it reads
 

@@ -533,8 +533,10 @@ class FaultCodesTest(unittest.TestCase):
         self.assertTrue(self.has_row("EGS (gearbox): no codes") and self.has_row("ACSM (airbags): no answer"))
         # Every unit a row the driver taps.
         self.assertIn("list\tunits\tTap a unit for its codes\t8\t0\tu0\tDME (engine): ", self.page())
-        allowed = {0x12, 0x13, 0x18, 0x19, 0x29, 0x01, 0x30, 0x40}
+        allowed = {0x12, 0x13, 0x18, 0x19, 0x29, 0x01, 0x30, 0x40, 0x63}
         self.assertEqual({ecu for ecu, _ in self.car.asked}, allowed)
+        # The head unit: its parts list only, once.
+        self.assertEqual([uds for ecu, uds in self.car.asked if ecu == 0x63], [bytes([0x22, 0xf1, 0x01])])
 
         # The engine's own view: its codes, a row each.
         self.tap("units", "u0")
@@ -617,7 +619,7 @@ class FaultCodesTest(unittest.TestCase):
 
 class PackageTest(unittest.TestCase):
     def test_the_package_declares_its_bridge_and_settings(self):
-        """The native form, signed with a throw-away key: bridge 1.10, the
+        """The native form, signed with a throw-away key: bridge 1.20, the
         diagnostics policy and the phone page."""
         verify = MGR_DIR / "build" / "nbt-verify"
         if not (MGR_DIR / "tools/package.py").exists() or not verify.exists():
@@ -652,11 +654,11 @@ class PackageTest(unittest.TestCase):
             out = subprocess.run([str(verify), str(tmp / "diagnostics-0.1.0.nbt"), str(public), "diagnostics",
                                   "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
             self.assertIn("app=diagnostics\n", out)
-            self.assertIn("bridge=1.10\n", out)
+            self.assertIn("bridge=1.20\n", out)
             self.assertIn("bridge-uses=show,controller\n", out)
             self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
             self.assertIn("bridge-diag=01:codes+clear,12:codes+clear,13:codes+clear,18:codes+clear,"
-                          "19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear\n", out)
+                          "19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,63:read\n", out)
 
 
 class NoticeTest(unittest.TestCase):
