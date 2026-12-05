@@ -42,7 +42,7 @@ jobs:
 
   release:
     needs: pins
-    uses: NBTFoundry/manager/.github/workflows/app-release.yml@726d35df256fec96189cbade785b814423e1b554 # manager 0.26.0: bridge 1.20, twelve diagnostics rules
+    uses: NBTFoundry/manager/.github/workflows/app-release.yml@39f4c19793c9aef5868eb16ea7fe9f61cdf05f89 # manager 0.26.0: bridge 1.20, twelve diagnostics rules
     permissions:
       contents: write
       packages: read

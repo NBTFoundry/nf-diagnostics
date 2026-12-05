@@ -41,3 +41,8 @@ Fault descriptions in the manager's language, with English fallback. The engine'
 --text=
 --text
 Source, licences and notices: https://github.com/NBTFoundry/nf-diagnostics
+
+--icon
+release/icon.png
+--name
+Diagnostics
