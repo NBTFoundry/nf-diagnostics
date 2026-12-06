@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "scanner.hpp"
 
-#include <errno.h>
+#include <new>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "nbt/app/clock.hpp"
@@ -13,18 +12,6 @@
 namespace diagnostics {
 
 namespace {
-
-struct timespec deadline_ms(unsigned ms) {
-  struct timespec until;
-  clock_gettime(CLOCK_REALTIME, &until);
-  until.tv_sec += ms / 1000u;
-  until.tv_nsec += static_cast<long>(ms % 1000u) * 1000000L;
-  if (until.tv_nsec >= 1000000000L) {
-    until.tv_sec += 1;
-    until.tv_nsec -= 1000000000L;
-  }
-  return until;
-}
 
 UnitResult::State state_of(nbt::app::Diag::Status status) {
   switch (status) {
@@ -56,9 +43,9 @@ const unsigned kLinkRetryUs = 250 * 1000;
 
 Scanner::Scanner()
     : thread_(),
+      finished_(NULL),
       running_(false),
       quit_(false),
-      done_(false),
       working_(false),
       obd_refused_(false),
       head_unit_logged_(false),
@@ -82,9 +69,18 @@ Scanner::~Scanner() {
 
 bool Scanner::start() {
   if (running_ || !diag_.init()) return false;
+  finished_ = new (std::nothrow) nbt::app::Completion;
+  if (!finished_ || !finished_->valid()) {
+    delete finished_;
+    finished_ = NULL;
+    return false;
+  }
   quit_ = false;
-  done_ = false;
-  if (pthread_create(&thread_, NULL, &Scanner::thread_main, this)) return false;
+  if (pthread_create(&thread_, NULL, &Scanner::thread_main, this)) {
+    delete finished_;
+    finished_ = NULL;
+    return false;
+  }
   running_ = true;
   return true;
 }
@@ -96,23 +92,20 @@ bool Scanner::stop(unsigned wait_ms) {
   pthread_cond_broadcast(&wake_);
   pthread_mutex_unlock(&mutex_);
   diag_.cancel();
-  pthread_mutex_lock(&mutex_);
-  if (wait_ms > 0 && !done_) {
-    const struct timespec until = deadline_ms(wait_ms);
-    while (!done_) {
-      if (pthread_cond_timedwait(&wake_, &mutex_, &until) == ETIMEDOUT) break;
-    }
+  if (wait_ms > 0 && finished_->wait(wait_ms) != nbt::app::Completion::kCompleted) {
+    return false; // The worker still owns its state, including finished_.
   }
-  const bool finished = wait_ms == 0 || done_;
-  pthread_mutex_unlock(&mutex_);
-  if (!finished) return false;
   pthread_join(thread_, NULL);
   running_ = false;
+  delete finished_;
+  finished_ = NULL;
   return true;
 }
 
 void* Scanner::thread_main(void* self) {
-  static_cast<Scanner*>(self)->loop();
+  Scanner* worker = static_cast<Scanner*>(self);
+  worker->loop();
+  worker->finished_->complete();
   return NULL;
 }
 
@@ -184,8 +177,6 @@ void Scanner::loop() {
     pthread_mutex_lock(&mutex_);
     working_ = false;
   }
-  done_ = true;
-  pthread_cond_broadcast(&wake_);
   pthread_mutex_unlock(&mutex_);
 }
 

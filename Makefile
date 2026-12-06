@@ -117,11 +117,22 @@ $(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
-test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe
+SHUTDOWN_SRC := tests/shutdown_test.cpp src/scanner.cpp src/units.cpp src/i18n.cpp src/obd.cpp \
+	src/fault_text.cpp src/generated/obd_text.cpp src/generated/ui_text.cpp
+SHUTDOWN_WRAP := -Wl,--wrap=pthread_create,--wrap=pthread_cond_timedwait,--wrap=clock_gettime
+$(BUILD_DIR)/shutdown-test: $(call objs,host,$(SHUTDOWN_SRC)) $(RUNTIME_HOST) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
+	$(CXX) $^ $(LDFLAGS) $(SHUTDOWN_WRAP) $(NBT_SDK_HOST_LDLIBS) -o $@
+
+$(BUILD_DIR)/shutdown-test-asan: $(call objs,asan,$(SHUTDOWN_SRC)) $(RUNTIME_ASAN) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
+	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(SHUTDOWN_WRAP) $(NBT_SDK_HOST_LDLIBS) -o $@
+
+test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe $(BUILD_DIR)/shutdown-test
+	timeout 10s $(BUILD_DIR)/shutdown-test
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
 		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
 
-test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan
+test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan $(BUILD_DIR)/shutdown-test-asan
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 10s $(BUILD_DIR)/shutdown-test-asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues -k Ui
 

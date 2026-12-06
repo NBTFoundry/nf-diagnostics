@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdint.h>
 
+#include "nbt/app/completion.hpp"
 #include "nbt/app/diag.hpp"
 #include "units.hpp"
 
@@ -69,9 +70,10 @@ class Scanner {
 
   nbt::app::Diag diag_;
   pthread_t thread_;
+  nbt::app::Completion* finished_;
   pthread_mutex_t mutex_;
   pthread_cond_t wake_;
-  bool running_, quit_, done_, working_;
+  bool running_, quit_, working_;
   bool obd_refused_;
   bool head_unit_logged_;  // this NBT Manager does not allow OBD codes (before bridge 1.13)
   unsigned obd_silent_;    // units whose OBD request got no answer in time, a bit each
