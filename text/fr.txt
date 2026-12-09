@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnostic
+
+# The control units' roles
+role_engine = moteur
+role_second_engine = second moteur
+role_gearbox = boîte de vitesses
+role_transfer_case = boîte de transfert
+role_stability = stabilité
+role_airbags = airbags
+role_steering = direction
+role_body = carrosserie
+
+# A code's state
+state_active = actif
+state_stored = mémorisé
+state_pending = en attente
+state_permanent = permanent
+
+# A unit's state in a few words (lists)
+summary_not_read = non lu
+summary_reading = lecture...
+summary_clearing = effacement...
+summary_no_answer = sans réponse
+summary_refused = refusé ({1})
+summary_not_reached = injoignable
+summary_no_gateway = pas de passerelle
+summary_gateway_busy = passerelle occupée
+summary_not_parked = arrêter pour effacer
+summary_failed = échec
+summary_obd_code = {1} code OBD
+summary_obd_codes = {1} codes OBD
+summary_code = {1} code
+summary_codes = {1} codes
+summary_cleared = effacé, aucun code
+summary_no_codes = aucun code
+
+# The car as a whole
+overall_reading = Lecture du véhicule...
+overall_code_unit = {1} défaut dans {2} calculateur.
+overall_code_units = {1} défaut dans {2} calculateurs.
+overall_codes_unit = {1} défauts dans {2} calculateur.
+overall_codes_units = {1} défauts dans {2} calculateurs.
+no_fault_codes = Aucun défaut.
+overall_no_gateway = Aucune passerelle joignable.
+overall_no_answer = Aucun calculateur n'a répondu.
+not_read_yet = Pas encore lu.
+advice_ignition = Le calculateur moteur ne répond pas : le contact est-il mis ?
+advice_head_unit = Lu via l'unité multimédia.
+advice_gateway = Lu via la passerelle du véhicule.
+
+# A unit's state in a sentence
+explain_reading = Lecture...
+explain_clearing = Effacement...
+explain_no_answer = Sans réponse : équipement absent ou contact coupé.
+explain_refused = Le calculateur a refusé la demande (code {1}).
+explain_not_reached = Injoignable via l'unité multimédia : le contact est-il mis ?
+explain_no_gateway = NBT Manager n'a trouvé aucune passerelle.
+explain_gateway_busy = Un autre outil de diagnostic utilise la passerelle.
+explain_not_parked = Arrêtez le véhicule, puis effacez.
+explain_failed = La demande a échoué.
+explain_cleared = Effacé : aucun défaut restant.
+explain_code = {1} défaut : sélectionnez-le pour le détail.
+explain_codes = {1} défauts : sélectionnez-en un pour le détail.
+explain_obd_code = {1} défaut OBD : sélectionnez-le pour le détail.
+explain_obd_codes = {1} défauts OBD : sélectionnez-en un pour le détail.
+
+# A code's own page
+details_reading = Lecture des données mémorisées...
+seen_255 = Vu au moins {1} fois.
+seen_once = Vu {1} fois.
+seen_times = Vu {1} fois.
+seen_between = Première fois à {1} km, dernière à {2} km.
+seen_at = Vu à {1} km.
+class_at_once = BMW : faites contrôler immédiatement.
+class_next_stop = BMW : faites contrôler au prochain arrêt.
+class_next_service = BMW : faites contrôler au prochain entretien.
+likely_cause = Cause probable : {1}
+obd_code = Code OBD {1}.
+code_type = Type : {1}.
+network_signal = Signal d'un autre calculateur absent ou invalide.
+network_fault_info = Défaut réseau : signal d'un autre calculateur absent ou invalide.
+network_follows = Souvent lié à un autre défaut ou à une batterie faible.
+search_signal = Signal exact : recherchez « BMW {1} {2} ».
+search_meaning = Sens exact : recherchez « BMW {1} {2} ».
+search_bmw_code = Code BMW non décrit ici : recherchez « BMW {1} {2} ».
+status_failing = Défaut présent.
+status_confirmed = Confirmé : mémorisé par le calculateur.
+status_kept = Défaut absent actuellement, mais mémorisé.
+status_pending = En attente : détecté, pas encore confirmé.
+status_failed_this_drive = Défaut survenu plus tôt pendant ce trajet.
+status_warning_light = Il demande l'allumage d'un voyant.
+status_failed_since_clear = Défaut survenu depuis le dernier effacement.
+status_not_tested_since_clear = Test incomplet depuis le dernier effacement.
+status_not_tested_this_drive = Pas encore testé pendant ce trajet.
+status_byte = Octet d'état {1}.
+search_maker_code = Code constructeur non décrit ici : recherchez « BMW {1} ».
+obd_stored = Mémorisé : confirmé par le calculateur.
+obd_pending = En attente : détecté une fois, pas encore confirmé.
+obd_permanent = Permanent : reste après effacement jusqu'à validation de la réparation.
+obd_mil = Allume généralement le voyant moteur.
+
+# Beside a code in a list
+note_warning_light = voyant allumé
+note_warning_light_after = , voyant allumé
+note_failed_this_drive = défaut sur ce trajet
+note_failed_this_drive_after = , défaut sur ce trajet
+more_codes = et {1} de plus
+maker_code = un code constructeur
+maker_code_row = code constructeur
+likely = Probable : {1}
+
+# Clearing a unit's codes
+clear_question = Effacer tous les défauts de {1} ({2}) ? Véhicule à l'arrêt uniquement.
+clear_title = Effacer les défauts
+clear_yes = Oui, effacer
+
+# The phone's page
+read_all = Lire tous les calculateurs
+phone_units = Touchez un calculateur pour ses défauts
+phone_all_units = Tous les calculateurs
+phone_clear_them = Effacer
+phone_keep_them = Conserver
+phone_codes = Touchez un code pour le détail
+phone_legend = actif : présent. mémorisé : ancien, absent actuellement. en attente : détecté, non confirmé.
+phone_clear_unit = Effacer les codes {1}
+phone_state = État : {1}.
+phone_search = Rechercher sur Google : {1}
+phone_unit_codes = Tous les codes {1}
+
+# The car's screen
+no_diag = Diagnostic indisponible : mettez NBT Manager à jour.
+read_again = Relire
+clear_codes = Effacer les codes
+
+# The kind of fault a code's number tells
+kind_network = défaut réseau
+kind_unit = calculateur (codage, mémoire, alimentation)
+kind_air_intake = admission (papillon, débit d'air)
+kind_pedal = pédale d'accélérateur
+kind_engine_computer = calculateur moteur (interne, pression atmosphérique)
+kind_boost = admission et suralimentation
+kind_cooling = refroidissement (température du liquide)
+kind_temperature = capteurs de température (admission, extérieur)
+kind_fuel = circuit de carburant
+kind_mixture = régulation de richesse
+kind_exhaust = échappement (sondes lambda, catalyseur)
+kind_valve_timing = distribution (VANOS, Valvetronic, arbres à cames)
+kind_ignition = allumage et ratés
+kind_cylinder = injection et allumage d'un cylindre
+kind_crankshaft = capteur de vilebrequin
+kind_tank_venting = mise à l'air du réservoir
+kind_speed_signal = signal de vitesse du véhicule
+kind_immobiliser = antidémarrage et codage
+kind_power_supply = alimentation après contact
+kind_engine_off_timer = temporisation après arrêt moteur
+kind_gear_sensors = capteurs de rapport et d'embrayage
+kind_wheel_speed = capteurs de vitesse de roue
+kind_oil = huile moteur (pression, niveau, température)
+kind_thermostat = thermostat
+kind_idle = régime de ralenti
+kind_engine_computer_temperature = température du calculateur moteur

@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: MPL-2.0
+# Diagnostics' texts (the SDK's tools/ui_text.py, docs/ui.md "Texts"):
+# `make text` after a change. {1} and {2} are filled at run time.
+title = Diagnostics
+
+# The control units' roles
+role_engine = engine
+role_second_engine = second engine
+role_gearbox = gearbox
+role_transfer_case = transfer case
+role_stability = stability
+role_airbags = airbags
+role_steering = steering
+role_body = body
+
+# A code's state
+state_active = active
+state_stored = stored
+state_pending = pending
+state_permanent = permanent
+
+# A unit's state in a few words (lists)
+summary_not_read = not read
+summary_reading = reading...
+summary_clearing = clearing...
+summary_no_answer = no answer
+summary_refused = refused ({1})
+summary_not_reached = not reached
+summary_no_gateway = no gateway
+summary_gateway_busy = gateway busy
+summary_not_parked = stop the car to clear
+summary_failed = failed
+summary_obd_code = {1} OBD code
+summary_obd_codes = {1} OBD codes
+summary_code = {1} code
+summary_codes = {1} codes
+summary_cleared = cleared, no codes
+summary_no_codes = no codes
+
+# The car as a whole
+overall_reading = Reading the car...
+overall_code_unit = {1} fault code in {2} unit.
+overall_code_units = {1} fault code in {2} units.
+overall_codes_unit = {1} fault codes in {2} unit.
+overall_codes_units = {1} fault codes in {2} units.
+no_fault_codes = No fault codes.
+overall_no_gateway = No gateway reached.
+overall_no_answer = No unit answered.
+not_read_yet = Not read yet.
+advice_ignition = The engine computer does not answer: is the ignition on?
+advice_head_unit = Read through the head unit.
+advice_gateway = Read through the car's gateway.
+
+# A unit's state in a sentence
+explain_reading = Reading...
+explain_clearing = Clearing...
+explain_no_answer = No answer: this car may not have it, or the ignition is off.
+explain_refused = The unit refused the request (code {1}).
+explain_not_reached = Not reached through the head unit: is the ignition on?
+explain_no_gateway = NBT Manager reached no gateway.
+explain_gateway_busy = Another tester holds the car's gateway.
+explain_not_parked = Stop the car, then clear.
+explain_failed = The request failed.
+explain_cleared = Cleared: no fault codes left.
+explain_code = {1} fault code: choose one for what it means.
+explain_codes = {1} fault codes: choose one for what it means.
+explain_obd_code = {1} OBD fault code: choose one for what it means.
+explain_obd_codes = {1} OBD fault codes: choose one for what it means.
+
+# A code's own page
+details_reading = Reading what the unit keeps of it...
+seen_255 = Seen {1} times or more.
+seen_once = Seen {1} time.
+seen_times = Seen {1} times.
+seen_between = First seen at {1} km, last at {2} km.
+seen_at = Seen at {1} km.
+class_at_once = BMW: have it checked at once.
+class_next_stop = BMW: have it checked at the next stop.
+class_next_service = BMW: have it checked at the next service.
+likely_cause = Likely cause: {1}
+obd_code = OBD code {1}.
+code_type = Type: {1}.
+network_signal = A signal from another unit was missing or invalid.
+network_fault_info = Network fault: a signal from another unit was missing or invalid.
+network_follows = Often follows another unit's fault or low battery voltage.
+search_signal = Its exact signal: search for "BMW {1} {2}".
+search_meaning = Its exact meaning: search for "BMW {1} {2}".
+search_bmw_code = A BMW code, not described here: search for "BMW {1} {2}".
+status_failing = Failing now.
+status_confirmed = Confirmed: kept in the unit's memory.
+status_kept = Not failing now: kept in memory since it failed.
+status_pending = Pending: seen, not confirmed yet.
+status_failed_this_drive = Failed earlier during this drive.
+status_warning_light = It asks for a warning light.
+status_failed_since_clear = Failed since the codes were last cleared.
+status_not_tested_since_clear = Not fully tested since the codes were last cleared.
+status_not_tested_this_drive = Not tested yet during this drive.
+status_byte = Status byte {1}.
+search_maker_code = A code of the car's maker, not described here: search for "BMW {1}".
+obd_stored = Stored: confirmed by the unit.
+obd_pending = Pending: seen once, not confirmed yet.
+obd_permanent = Permanent: clearing keeps it until the unit sees the repair work.
+obd_mil = Usually turns the engine warning light on.
+
+# Beside a code in a list
+note_warning_light = warning light on
+note_warning_light_after = , warning light on
+note_failed_this_drive = failed this drive
+note_failed_this_drive_after = , failed this drive
+more_codes = and {1} more
+maker_code = a code of the car's maker
+maker_code_row = code of the car's maker
+likely = Likely: {1}
+
+# Clearing a unit's codes
+clear_question = Clear every fault code of {1} ({2})? Only while the car stands still.
+clear_title = Clear fault codes
+clear_yes = Yes, clear them
+
+# The phone's page
+read_all = Read all units
+phone_units = Tap a unit for its codes
+phone_all_units = All units
+phone_clear_them = Clear them
+phone_keep_them = Keep them
+phone_codes = Tap a code for what it means
+phone_legend = active: failing now. stored: failed before, not now. pending: seen, not confirmed.
+phone_clear_unit = Clear {1} codes
+phone_state = State: {1}.
+phone_search = Search Google: {1}
+phone_unit_codes = All {1} codes
+
+# The car's screen
+no_diag = NBT Manager gives this application no diagnostics: update NBT Manager.
+read_again = Read again
+clear_codes = Clear codes
+
+# The kind of fault a code's number tells
+kind_network = network fault
+kind_unit = the unit itself (coding, memory, supply)
+kind_air_intake = air intake (throttle, air mass)
+kind_pedal = accelerator pedal
+kind_engine_computer = engine computer (internal, ambient pressure)
+kind_boost = air intake and boost
+kind_cooling = cooling (coolant temperature)
+kind_temperature = temperature sensors (intake, outside air)
+kind_fuel = fuel system
+kind_mixture = mixture control
+kind_exhaust = exhaust (oxygen sensors, catalytic converter)
+kind_valve_timing = valve timing (VANOS, Valvetronic, camshafts)
+kind_ignition = ignition and misfires
+kind_cylinder = injection and ignition of one cylinder
+kind_crankshaft = crankshaft sensor
+kind_tank_venting = fuel tank venting
+kind_speed_signal = vehicle speed signal
+kind_immobiliser = immobiliser and coding
+kind_power_supply = ignition-on power supply
+kind_engine_off_timer = engine-off timer
+kind_gear_sensors = gear and clutch sensors
+kind_wheel_speed = wheel speed sensors
+kind_oil = engine oil (pressure, level, temperature)
+kind_thermostat = thermostat
+kind_idle = idle speed
+kind_engine_computer_temperature = engine computer temperature

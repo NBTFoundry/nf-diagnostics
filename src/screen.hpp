@@ -4,75 +4,73 @@
 
 #include <stdint.h>
 
-#include "nbt/touch/input.hpp"
+#include "nbt/ui/nav.hpp"
+#include "nbt/ui/page.hpp"
 #include "units.hpp"
 
 namespace diagnostics {
 
-/* Where things are on a panel of `width` x `height`: the header strip, one
- * line of text under it, then the rows. The view draws by it and the touch
- * screen is read by it. */
-struct Layout {
-  int width, height;
-  int margin;    // left and right of the text
-  int header;    // the header strip's height
-  int info_y;    // the line under it
-  int list_top;  // the first row
-  int row;       // a row's height, its gap included
-  int visible;   // rows that fit
-};
-Layout layout(int width, int height);
-
-/* The iDrive screen's state: the list (Read all, then each unit), a unit
- * (Read again, Clear codes, then its codes), a code (what it means) and the
- * question before a clear. The knob moves, a push chooses, BACK goes up a
- * page and leaves from the list. */
+/* The car's screen, in NBT Manager's look with the SDK's UI kit (nbt/ui/,
+ * sdk/docs/ui.md): the list (Read all, then each unit), a unit (Read again,
+ * Clear codes, then its codes), a code (what it means), and the question
+ * before a clear over the unit. fill() builds the page from the state and
+ * the results every frame; act() changes the state from what the driver did
+ * (the controller, the touch screen, a gamepad, the desktop's keys). */
 class Screen {
  public:
-  enum Page { kList, kUnit, kConfirm, kCode };
+  enum PageId { kList, kUnit, kCode };
   enum Request { kNothing, kReadAll, kRead, kClear, kClose, kDetails };
+  // The rows a unit's page can have: Read again, Clear codes, its codes,
+  // "and 3 more", its OBD codes; a code's page its lines.
+  enum { kRowsMax = 2 + kCodesMax + 1 + kObdMax };
 
   /* `results`: kUnitCount of them, and the last code's `details`, kept up to
    * date by the caller. */
-  Screen(const UnitResult* results, const CodeDetails* details, int width, int height);
+  Screen(const UnitResult* results, const CodeDetails* details);
 
-  void turn(int detents);
-  /* What a push asks for; `*unit` for kRead, kClear and kDetails (then
-   * code() is the code's row). */
-  Request push(unsigned* unit);
-  /* BACK: up a page; kClose on the list. */
-  Request back();
-  Request touch(const nbt::touch::Event& event, unsigned* unit);
-  /* After the results changed: the focus stays on a row that exists. */
+  /* After the results changed: a code page whose code a read took away or
+   * moved closes. */
   void settle();
+  /* `page` as the state shows it: the results at `version` (they change
+   * only with it), `available` diagnostics, `busy` reading or clearing. */
+  void fill(nbt::ui::Page& page, uint64_t version, bool available, bool busy);
+  /* What `action` on `page` (as filled) asks for; `*unit` for kRead, kClear
+   * and kDetails (then code() is the code's row). */
+  Request act(const nbt::ui::Page& page, const nbt::ui::Action& action, unsigned* unit);
 
-  Page page() const { return page_; }
+  PageId page() const { return page_; }
   unsigned unit() const { return unit_; }
-  int focus() const { return focus_; }
-  /* The first row shown: the list scrolls to keep the focus in sight. */
-  int first() const { return first_; }
-  int items() const;
-  /* On a unit's page: its code rows (units.hpp, code_rows). */
-  int code_rows() const;
   /* On a code's page: its row among the unit's codes. */
   int code() const { return code_; }
-  const Layout& where() const { return layout_; }
-  const CodeDetails* details() const { return details_; }
+  bool asking() const { return asking_; }
+
+  /* For a health check, which draws each page once: a unit's page, the
+   * question over it. */
+  void open_unit(unsigned unit);
+  void ask();
 
  private:
-  void show(Page page, int focus);
-  int row_at(int x, int y) const;
+  Screen(const Screen&);
+  Screen& operator=(const Screen&);
+
+  void show(PageId page, size_t focus);
+  void rows(uint64_t version);
 
   const UnitResult* results_;
   const CodeDetails* details_;
-  Layout layout_;
-  Page page_;
-  int focus_, first_;
+  PageId page_;
   unsigned unit_;
   int code_;
   uint32_t code_key_;  // what code_ showed: a read that moves it closes the page
-  int down_row_, down_x_, down_y_, step_y_;
-  bool dragged_;
+  bool asking_, available_;
+  size_t focus_[3];
+  // The rows, made again when what they show changed.
+  nbt::ui::ItemList<kRowsMax> items_;
+  uint64_t version_;
+  int made_page_, made_unit_, made_code_;
+  nbt::ui::Dialog question_;
+  CodePage code_page_;
+  char title_[128], status_[64], line_[2][512];
 };
 
 }  // namespace diagnostics

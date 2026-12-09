@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Prints the "first frame <digest>" line of the desktop build's health check
-(NBT_LAUNCH=check, as NBT Manager runs it after an install): make vm-test
-expects the car's build to print the same in the QNX 6.5 VM.
+"""Prints the "first frame <digest>" and "page <name> <digest>" lines of the
+desktop build's health check (NBT_LAUNCH=check, as NBT Manager runs it after
+an install), one per line: make vm-test expects the car's build to print the
+same in the QNX 6.5 VM.
 
     tools/first_frame.py build/<the desktop build>
 """
@@ -36,9 +37,9 @@ def main(app):
                 if not chunk:
                     break
                 seen += chunk
-                match = re.search(rb"first frame [0-9a-f]{8}", seen)
-                if match:
-                    found = match.group(0).decode()
+                if b"ready, " in seen:  # every digest is logged before it
+                    found = [m.decode() for m in
+                             re.findall(rb"first frame [0-9a-f]{8}|page \w+ [0-9a-f]{8}", seen)]
         finally:
             proc.terminate()
             try:
@@ -47,10 +48,10 @@ def main(app):
                 proc.kill()
             os.close(ready_read)
             os.close(lease)
-    if found is None:
+    if not found:
         sys.stderr.write(seen.decode(errors="replace")[-2000:])
         sys.exit("first_frame: no first frame line from " + app)
-    print(found)
+    print("\n".join(found))
 
 
 if __name__ == "__main__":

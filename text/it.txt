@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnostica
+
+# The control units' roles
+role_engine = motore
+role_second_engine = secondo motore
+role_gearbox = cambio
+role_transfer_case = ripartitore
+role_stability = stabilità
+role_airbags = airbag
+role_steering = sterzo
+role_body = carrozzeria
+
+# A code's state
+state_active = attivo
+state_stored = memorizzato
+state_pending = in attesa
+state_permanent = permanente
+
+# A unit's state in a few words (lists)
+summary_not_read = non letto
+summary_reading = lettura...
+summary_clearing = cancellazione...
+summary_no_answer = nessuna risposta
+summary_refused = rifiutato ({1})
+summary_not_reached = non raggiunto
+summary_no_gateway = nessun gateway
+summary_gateway_busy = gateway occupato
+summary_not_parked = fermare per cancellare
+summary_failed = non riuscito
+summary_obd_code = {1} codice OBD
+summary_obd_codes = {1} codici OBD
+summary_code = {1} codice
+summary_codes = {1} codici
+summary_cleared = cancellati, nessun codice
+summary_no_codes = nessun codice
+
+# The car as a whole
+overall_reading = Lettura del veicolo...
+overall_code_unit = {1} codice guasto in {2} centralina.
+overall_code_units = {1} codice guasto in {2} centraline.
+overall_codes_unit = {1} codici guasto in {2} centralina.
+overall_codes_units = {1} codici guasto in {2} centraline.
+no_fault_codes = Nessun guasto.
+overall_no_gateway = Nessun gateway raggiunto.
+overall_no_answer = Nessuna centralina ha risposto.
+not_read_yet = Non ancora letto.
+advice_ignition = La centralina motore non risponde: il quadro è acceso?
+advice_head_unit = Letto tramite l'unità multimediale.
+advice_gateway = Letto tramite il gateway del veicolo.
+
+# A unit's state in a sentence
+explain_reading = Lettura...
+explain_clearing = Cancellazione...
+explain_no_answer = Nessuna risposta: dotazione assente o quadro spento.
+explain_refused = La centralina ha rifiutato la richiesta (codice {1}).
+explain_not_reached = Non raggiunto dall'unità multimediale: quadro acceso?
+explain_no_gateway = NBT Manager non ha raggiunto alcun gateway.
+explain_gateway_busy = Un altro tester occupa il gateway.
+explain_not_parked = Fermare il veicolo, poi cancellare.
+explain_failed = La richiesta non è riuscita.
+explain_cleared = Cancellati: nessun guasto residuo.
+explain_code = {1} codice guasto: selezionare per i dettagli.
+explain_codes = {1} codici guasto: selezionarne uno per i dettagli.
+explain_obd_code = {1} guasto OBD: selezionare per i dettagli.
+explain_obd_codes = {1} guasti OBD: selezionarne uno per i dettagli.
+
+# A code's own page
+details_reading = Lettura dei dati memorizzati...
+seen_255 = Rilevato almeno {1} volte.
+seen_once = Rilevato {1} volta.
+seen_times = Rilevato {1} volte.
+seen_between = Prima volta a {1} km, ultima a {2} km.
+seen_at = Rilevato a {1} km.
+class_at_once = BMW: far controllare subito.
+class_next_stop = BMW: far controllare alla prossima sosta.
+class_next_service = BMW: far controllare al prossimo tagliando.
+likely_cause = Causa probabile: {1}
+obd_code = Codice OBD {1}.
+code_type = Tipo: {1}.
+network_signal = Segnale di un'altra centralina assente o non valido.
+network_fault_info = Guasto rete: segnale di un'altra centralina assente o non valido.
+network_follows = Spesso segue un altro guasto o una batteria scarica.
+search_signal = Segnale esatto: cercare «BMW {1} {2}».
+search_meaning = Significato esatto: cercare «BMW {1} {2}».
+search_bmw_code = Codice BMW non descritto qui: cercare «BMW {1} {2}».
+status_failing = Guasto attuale.
+status_confirmed = Confermato: memorizzato nella centralina.
+status_kept = Guasto non attuale, ma ancora memorizzato.
+status_pending = In attesa: rilevato, non ancora confermato.
+status_failed_this_drive = Guasto rilevato prima durante questo viaggio.
+status_warning_light = Richiede l'accensione di una spia.
+status_failed_since_clear = Guasto rilevato dall'ultima cancellazione.
+status_not_tested_since_clear = Test incompleto dall'ultima cancellazione.
+status_not_tested_this_drive = Non ancora testato durante questo viaggio.
+status_byte = Byte di stato {1}.
+search_maker_code = Codice costruttore non descritto qui: cercare «BMW {1}».
+obd_stored = Memorizzato: confermato dalla centralina.
+obd_pending = In attesa: rilevato una volta, non confermato.
+obd_permanent = Permanente: resta dopo la cancellazione finché la riparazione è verificata.
+obd_mil = Di solito accende la spia motore.
+
+# Beside a code in a list
+note_warning_light = spia accesa
+note_warning_light_after = , spia accesa
+note_failed_this_drive = guasto in questo viaggio
+note_failed_this_drive_after = , guasto in questo viaggio
+more_codes = e altri {1}
+maker_code = un codice costruttore
+maker_code_row = codice costruttore
+likely = Probabile: {1}
+
+# Clearing a unit's codes
+clear_question = Cancellare tutti i guasti di {1} ({2})? Solo a veicolo fermo.
+clear_title = Cancella guasti
+clear_yes = Sì, cancella
+
+# The phone's page
+read_all = Leggi tutte le centraline
+phone_units = Tocca una centralina per i codici
+phone_all_units = Tutte le centraline
+phone_clear_them = Cancella
+phone_keep_them = Mantieni
+phone_codes = Tocca un codice per i dettagli
+phone_legend = attivo: presente. memorizzato: passato. in attesa: rilevato, non confermato.
+phone_clear_unit = Cancella codici {1}
+phone_state = Stato: {1}.
+phone_search = Cerca su Google: {1}
+phone_unit_codes = Tutti i codici {1}
+
+# The car's screen
+no_diag = Diagnostica non disponibile: aggiorna NBT Manager.
+read_again = Rileggi
+clear_codes = Cancella codici
+
+# The kind of fault a code's number tells
+kind_network = guasto di rete
+kind_unit = centralina (codifica, memoria, alimentazione)
+kind_air_intake = aspirazione (farfalla, massa aria)
+kind_pedal = pedale acceleratore
+kind_engine_computer = centralina motore (interno, pressione ambiente)
+kind_boost = aspirazione e sovralimentazione
+kind_cooling = raffreddamento (temperatura liquido)
+kind_temperature = sensori temperatura (aspirazione, esterna)
+kind_fuel = impianto carburante
+kind_mixture = regolazione miscela
+kind_exhaust = scarico (sonde lambda, catalizzatore)
+kind_valve_timing = distribuzione (VANOS, Valvetronic, alberi a camme)
+kind_ignition = accensione e mancate accensioni
+kind_cylinder = iniezione e accensione di un cilindro
+kind_crankshaft = sensore albero motore
+kind_tank_venting = ventilazione serbatoio
+kind_speed_signal = segnale velocità veicolo
+kind_immobiliser = immobilizzatore e codifica
+kind_power_supply = alimentazione sotto quadro
+kind_engine_off_timer = timer a motore spento
+kind_gear_sensors = sensori marcia e frizione
+kind_wheel_speed = sensori velocità ruote
+kind_oil = olio motore (pressione, livello, temperatura)
+kind_thermostat = termostato
+kind_idle = regime minimo
+kind_engine_computer_temperature = temperatura centralina motore

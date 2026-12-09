@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = 诊断
+
+# The control units' roles
+role_engine = 发动机
+role_second_engine = 第二发动机
+role_gearbox = 变速箱
+role_transfer_case = 分动箱
+role_stability = 稳定控制
+role_airbags = 安全气囊
+role_steering = 转向
+role_body = 车身
+
+# A code's state
+state_active = 当前故障
+state_stored = 已存储
+state_pending = 待确认
+state_permanent = 永久
+
+# A unit's state in a few words (lists)
+summary_not_read = 未读取
+summary_reading = 读取中…
+summary_clearing = 清除中…
+summary_no_answer = 无响应
+summary_refused = 已拒绝（{1}）
+summary_not_reached = 无法连接
+summary_no_gateway = 无网关
+summary_gateway_busy = 网关忙
+summary_not_parked = 停车后清除
+summary_failed = 失败
+summary_obd_code = {1} 个 OBD 码
+summary_obd_codes = {1} 个 OBD 码
+summary_code = {1} 个故障码
+summary_codes = {1} 个故障码
+summary_cleared = 已清除，无故障码
+summary_no_codes = 无故障码
+
+# The car as a whole
+overall_reading = 正在读取车辆…
+overall_code_unit = 故障码：{1}；控制单元：{2}。
+overall_code_units = 故障码：{1}；控制单元：{2}。
+overall_codes_unit = 故障码：{1}；控制单元：{2}。
+overall_codes_units = 故障码：{1}；控制单元：{2}。
+no_fault_codes = 无故障码。
+overall_no_gateway = 无法连接网关。
+overall_no_answer = 所有控制单元均无响应。
+not_read_yet = 尚未读取。
+advice_ignition = 发动机控制单元无响应：点火开关是否已打开？
+advice_head_unit = 通过车机读取。
+advice_gateway = 通过车辆网关读取。
+
+# A unit's state in a sentence
+explain_reading = 读取中…
+explain_clearing = 清除中…
+explain_no_answer = 无响应：车辆可能未配备此单元，或点火开关未打开。
+explain_refused = 控制单元已拒绝请求（代码 {1}）。
+explain_not_reached = 无法通过车机连接：点火开关是否已打开？
+explain_no_gateway = NBT Manager 无法连接任何网关。
+explain_gateway_busy = 另一诊断设备正在占用车辆网关。
+explain_not_parked = 请先停车，再清除。
+explain_failed = 请求失败。
+explain_cleared = 已清除：无剩余故障码。
+explain_code = {1} 个故障码：选择以查看详情。
+explain_codes = {1} 个故障码：选择以查看详情。
+explain_obd_code = {1} 个 OBD 故障码：选择以查看详情。
+explain_obd_codes = {1} 个 OBD 故障码：选择以查看详情。
+
+# A code's own page
+details_reading = 正在读取单元存储的详情…
+seen_255 = 已出现至少 {1} 次。
+seen_once = 已出现 {1} 次。
+seen_times = 已出现 {1} 次。
+seen_between = 首次出现：{1} km；最近出现：{2} km。
+seen_at = 出现时里程：{1} km。
+class_at_once = BMW：请立即检查。
+class_next_stop = BMW：请在下次停车时检查。
+class_next_service = BMW：请在下次保养时检查。
+likely_cause = 可能原因：{1}
+obd_code = OBD 码 {1}。
+code_type = 类型：{1}。
+network_signal = 另一控制单元的信号缺失或无效。
+network_fault_info = 网络故障：另一控制单元的信号缺失或无效。
+network_follows = 通常由其他单元故障或蓄电池电压过低引起。
+search_signal = 具体信号：搜索“BMW {1} {2}”。
+search_meaning = 具体含义：搜索“BMW {1} {2}”。
+search_bmw_code = 此处无说明的 BMW 故障码：搜索“BMW {1} {2}”。
+status_failing = 故障当前存在。
+status_confirmed = 已确认：保存在单元存储器中。
+status_kept = 当前无故障，但仍保留先前的故障记录。
+status_pending = 待确认：已检测到，尚未确认。
+status_failed_this_drive = 本次行驶中曾出现故障。
+status_warning_light = 请求点亮警告灯。
+status_failed_since_clear = 上次清除后曾出现故障。
+status_not_tested_since_clear = 上次清除后尚未完成全部检测。
+status_not_tested_this_drive = 本次行驶中尚未检测。
+status_byte = 状态字节 {1}。
+search_maker_code = 此处无说明的厂商代码：搜索“BMW {1}”。
+obd_stored = 已存储：由控制单元确认。
+obd_pending = 待确认：检测到一次，尚未确认。
+obd_permanent = 永久：清除后仍保留，直到单元确认故障已修复。
+obd_mil = 通常会点亮发动机故障灯。
+
+# Beside a code in a list
+note_warning_light = 警告灯亮
+note_warning_light_after = ，警告灯亮
+note_failed_this_drive = 本次行驶有故障
+note_failed_this_drive_after = ，本次行驶有故障
+more_codes = 另有 {1} 个
+maker_code = 厂商代码
+maker_code_row = 厂商代码
+likely = 可能原因：{1}
+
+# Clearing a unit's codes
+clear_question = 清除 {1}（{2}）的全部故障码？仅可在车辆静止时操作。
+clear_title = 清除故障码
+clear_yes = 是，清除
+
+# The phone's page
+read_all = 读取所有单元
+phone_units = 点击单元查看故障码
+phone_all_units = 所有单元
+phone_clear_them = 清除
+phone_keep_them = 保留
+phone_codes = 点击故障码查看含义
+phone_legend = 当前：故障存在。已存储：先前故障。待确认：已检测到，尚未确认。
+phone_clear_unit = 清除 {1} 故障码
+phone_state = 状态：{1}。
+phone_search = Google 搜索：{1}
+phone_unit_codes = 所有 {1} 故障码
+
+# The car's screen
+no_diag = 此应用无诊断权限：请更新 NBT Manager。
+read_again = 重新读取
+clear_codes = 清除故障码
+
+# The kind of fault a code's number tells
+kind_network = 网络故障
+kind_unit = 单元自身（编码、存储、供电）
+kind_air_intake = 进气（节气门、空气流量）
+kind_pedal = 加速踏板
+kind_engine_computer = 发动机控制单元（内部、大气压力）
+kind_boost = 进气与增压
+kind_cooling = 冷却（冷却液温度）
+kind_temperature = 温度传感器（进气、外部空气）
+kind_fuel = 燃油系统
+kind_mixture = 混合气调节
+kind_exhaust = 排气（氧传感器、催化器）
+kind_valve_timing = 配气正时（VANOS、Valvetronic、凸轮轴）
+kind_ignition = 点火与失火
+kind_cylinder = 单缸喷油与点火
+kind_crankshaft = 曲轴传感器
+kind_tank_venting = 燃油箱通风
+kind_speed_signal = 车速信号
+kind_immobiliser = 防盗与编码
+kind_power_supply = 点火开启供电
+kind_engine_off_timer = 发动机停机计时器
+kind_gear_sensors = 挡位与离合器传感器
+kind_wheel_speed = 轮速传感器
+kind_oil = 发动机机油（压力、液位、温度）
+kind_thermostat = 节温器
+kind_idle = 怠速
+kind_engine_computer_temperature = 发动机控制单元温度

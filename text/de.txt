@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnose
+
+# The control units' roles
+role_engine = Motor
+role_second_engine = zweiter Motor
+role_gearbox = Getriebe
+role_transfer_case = Verteilergetriebe
+role_stability = Fahrstabilität
+role_airbags = Airbags
+role_steering = Lenkung
+role_body = Karosserie
+
+# A code's state
+state_active = aktiv
+state_stored = gespeichert
+state_pending = ausstehend
+state_permanent = dauerhaft
+
+# A unit's state in a few words (lists)
+summary_not_read = nicht gelesen
+summary_reading = wird gelesen...
+summary_clearing = wird gelöscht...
+summary_no_answer = keine Antwort
+summary_refused = abgelehnt ({1})
+summary_not_reached = nicht erreichbar
+summary_no_gateway = kein Gateway
+summary_gateway_busy = Gateway belegt
+summary_not_parked = zum Löschen anhalten
+summary_failed = fehlgeschlagen
+summary_obd_code = {1} OBD-Code
+summary_obd_codes = {1} OBD-Codes
+summary_code = {1} Code
+summary_codes = {1} Codes
+summary_cleared = gelöscht, keine Codes
+summary_no_codes = keine Codes
+
+# The car as a whole
+overall_reading = Fahrzeug wird ausgelesen...
+overall_code_unit = {1} Fehlercode in {2} Steuergerät.
+overall_code_units = {1} Fehlercode in {2} Steuergeräten.
+overall_codes_unit = {1} Fehlercodes in {2} Steuergerät.
+overall_codes_units = {1} Fehlercodes in {2} Steuergeräten.
+no_fault_codes = Keine Fehlercodes.
+overall_no_gateway = Kein Gateway erreichbar.
+overall_no_answer = Kein Steuergerät hat geantwortet.
+not_read_yet = Noch nicht gelesen.
+advice_ignition = Motorsteuergerät antwortet nicht: Ist die Zündung eingeschaltet?
+advice_head_unit = Über die Headunit gelesen.
+advice_gateway = Über das Fahrzeug-Gateway gelesen.
+
+# A unit's state in a sentence
+explain_reading = Wird gelesen...
+explain_clearing = Wird gelöscht...
+explain_no_answer = Keine Antwort: Ausstattung fehlt oder Zündung ist aus.
+explain_refused = Steuergerät hat die Anfrage abgelehnt (Code {1}).
+explain_not_reached = Über die Headunit nicht erreichbar: Ist die Zündung an?
+explain_no_gateway = NBT Manager hat kein Gateway erreicht.
+explain_gateway_busy = Ein anderes Diagnosegerät belegt das Gateway.
+explain_not_parked = Fahrzeug anhalten, dann löschen.
+explain_failed = Die Anfrage ist fehlgeschlagen.
+explain_cleared = Gelöscht: keine Fehlercodes mehr.
+explain_code = {1} Fehlercode: für Details auswählen.
+explain_codes = {1} Fehlercodes: einen für Details auswählen.
+explain_obd_code = {1} OBD-Fehlercode: für Details auswählen.
+explain_obd_codes = {1} OBD-Fehlercodes: einen für Details auswählen.
+
+# A code's own page
+details_reading = Gespeicherte Daten werden gelesen...
+seen_255 = Mindestens {1}-mal aufgetreten.
+seen_once = {1}-mal aufgetreten.
+seen_times = {1}-mal aufgetreten.
+seen_between = Zuerst bei {1} km, zuletzt bei {2} km.
+seen_at = Bei {1} km aufgetreten.
+class_at_once = BMW: sofort prüfen lassen.
+class_next_stop = BMW: beim nächsten Halt prüfen lassen.
+class_next_service = BMW: beim nächsten Service prüfen lassen.
+likely_cause = Mögliche Ursache: {1}
+obd_code = OBD-Code {1}.
+code_type = Typ: {1}.
+network_signal = Signal eines anderen Steuergeräts fehlt oder ist ungültig.
+network_fault_info = Netzwerkfehler: Signal eines anderen Steuergeräts fehlt oder ist ungültig.
+network_follows = Oft Folge eines anderen Fehlers oder niedriger Batteriespannung.
+search_signal = Genaues Signal: nach „BMW {1} {2}“ suchen.
+search_meaning = Genaue Bedeutung: nach „BMW {1} {2}“ suchen.
+search_bmw_code = BMW-Code ohne Beschreibung: nach „BMW {1} {2}“ suchen.
+status_failing = Fehler liegt aktuell vor.
+status_confirmed = Bestätigt: im Steuergerät gespeichert.
+status_kept = Derzeit kein Fehler: seit dem Auftreten gespeichert.
+status_pending = Ausstehend: erkannt, noch nicht bestätigt.
+status_failed_this_drive = Fehler trat zuvor auf dieser Fahrt auf.
+status_warning_light = Fordert eine Warnleuchte an.
+status_failed_since_clear = Fehler seit dem letzten Löschen aufgetreten.
+status_not_tested_since_clear = Seit dem letzten Löschen nicht vollständig geprüft.
+status_not_tested_this_drive = Auf dieser Fahrt noch nicht geprüft.
+status_byte = Statusbyte {1}.
+search_maker_code = Herstellercode ohne Beschreibung: nach „BMW {1}“ suchen.
+obd_stored = Gespeichert: vom Steuergerät bestätigt.
+obd_pending = Ausstehend: einmal erkannt, noch nicht bestätigt.
+obd_permanent = Dauerhaft: bleibt nach dem Löschen, bis die Reparatur erkannt wird.
+obd_mil = Schaltet meist die Motorkontrollleuchte ein.
+
+# Beside a code in a list
+note_warning_light = Warnleuchte an
+note_warning_light_after = , Warnleuchte an
+note_failed_this_drive = Fehler auf dieser Fahrt
+note_failed_this_drive_after = , Fehler auf dieser Fahrt
+more_codes = und {1} weitere
+maker_code = ein Herstellercode
+maker_code_row = Herstellercode
+likely = Vermutlich: {1}
+
+# Clearing a unit's codes
+clear_question = Alle Fehlercodes von {1} ({2}) löschen? Nur bei stehendem Fahrzeug.
+clear_title = Fehlercodes löschen
+clear_yes = Ja, löschen
+
+# The phone's page
+read_all = Alle Steuergeräte lesen
+phone_units = Steuergerät für Fehlercodes antippen
+phone_all_units = Alle Steuergeräte
+phone_clear_them = Löschen
+phone_keep_them = Behalten
+phone_codes = Code für Details antippen
+phone_legend = aktiv: aktuell. gespeichert: früher aufgetreten. ausstehend: erkannt, unbestätigt.
+phone_clear_unit = {1}-Codes löschen
+phone_state = Status: {1}.
+phone_search = Mit Google suchen: {1}
+phone_unit_codes = Alle {1}-Codes
+
+# The car's screen
+no_diag = Diagnose nicht verfügbar: NBT Manager aktualisieren.
+read_again = Erneut lesen
+clear_codes = Codes löschen
+
+# The kind of fault a code's number tells
+kind_network = Netzwerkfehler
+kind_unit = Steuergerät selbst (Codierung, Speicher, Versorgung)
+kind_air_intake = Ansaugung (Drosselklappe, Luftmasse)
+kind_pedal = Gaspedal
+kind_engine_computer = Motorsteuergerät (intern, Umgebungsdruck)
+kind_boost = Ansaugung und Ladedruck
+kind_cooling = Kühlung (Kühlmitteltemperatur)
+kind_temperature = Temperatursensoren (Ansaugung, Außenluft)
+kind_fuel = Kraftstoffsystem
+kind_mixture = Gemischregelung
+kind_exhaust = Abgas (Lambdasonden, Katalysator)
+kind_valve_timing = Ventilsteuerung (VANOS, Valvetronic, Nockenwellen)
+kind_ignition = Zündung und Zündaussetzer
+kind_cylinder = Einspritzung und Zündung eines Zylinders
+kind_crankshaft = Kurbelwellensensor
+kind_tank_venting = Tankentlüftung
+kind_speed_signal = Fahrzeuggeschwindigkeitssignal
+kind_immobiliser = Wegfahrsperre und Codierung
+kind_power_supply = Zündungsplus-Versorgung
+kind_engine_off_timer = Motor-Aus-Timer
+kind_gear_sensors = Gang- und Kupplungssensoren
+kind_wheel_speed = Raddrehzahlsensoren
+kind_oil = Motoröl (Druck, Stand, Temperatur)
+kind_thermostat = Thermostat
+kind_idle = Leerlaufdrehzahl
+kind_engine_computer_temperature = Motorsteuergerät-Temperatur

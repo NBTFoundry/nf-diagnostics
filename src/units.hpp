@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "obd.hpp"
+#include "text.hpp"
 
 namespace diagnostics {
 
@@ -15,7 +16,7 @@ namespace diagnostics {
 struct Unit {
   uint8_t address;
   const char* name;
-  const char* role;
+  TextId role;
   bool obd;
 };
 enum { kUnitCount = 8, kCodesMax = 48, kObdMax = 16 };
@@ -80,9 +81,11 @@ void code_note(const Unit& unit, const Code& code, char* out, size_t size);
 /* A short summary: "3 codes", "no codes", "not read", "reading...". */
 void summary(const UnitResult& result, char* out, size_t size);
 /* The car as a whole: "3 fault codes in 2 units.", "No fault codes.", "No
- * gateway reached.", "No unit answered.", "Not read yet." (`brief`: the
- * menu's status line, at most 24 characters). */
-void overall(const UnitResult* results, bool busy, bool brief, char* out, size_t size);
+ * gateway reached.", "No unit answered.", "Not read yet." */
+void overall(const UnitResult* results, bool busy, char* out, size_t size);
+/* The same for NBT Manager's status line, in English: at most 24 printable
+ * ASCII characters ("3 fault codes", "Reading..."), not a catalog text. */
+void status_line(const UnitResult* results, bool busy, char* out, size_t size);
 /* What the driver can do about it, or which way the answers came; "" when
  * there is nothing to say: "The engine computer does not answer: is the
  * ignition on?", "Read through the head unit." */

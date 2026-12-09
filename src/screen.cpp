@@ -1,183 +1,255 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "screen.hpp"
 
-#include <stdlib.h>
+#include <string.h>
+
+#include "i18n.hpp"
+#include "nbt/app/log.hpp"
+#include "nbt/ui/kit_text.hpp"
 
 namespace diagnostics {
 
-Layout layout(int width, int height) {
-  Layout l;
-  l.width = width;
-  l.height = height;
-  l.margin = 32;
-  l.header = 56;
-  l.info_y = l.header + 8;
-  l.list_top = l.header + 42;
-  // Nine rows on the panel: the list's Read all and eight units.
-  l.row = height * 42 / 480;
-  if (l.row < 36) l.row = 36;
-  l.visible = (height - l.list_top) / l.row;
-  if (l.visible < 1) l.visible = 1;
-  return l;
-}
+namespace {
 
-Screen::Screen(const UnitResult* results, const CodeDetails* details, int width, int height)
+using nbt::ui::Action;
+
+/* Where a row's detail starts (the kit's density 1 pixels): right of a unit's
+ * name or a code. */
+const int32_t kDetailX = 96;
+
+}  // namespace
+
+Screen::Screen(const UnitResult* results, const CodeDetails* details)
     : results_(results),
       details_(details),
-      layout_(layout(width, height)),
       page_(kList),
-      focus_(0),
-      first_(0),
       unit_(0),
       code_(0),
       code_key_(0),
-      down_row_(-1),
-      down_x_(0),
-      down_y_(0),
-      step_y_(0),
-      dragged_(false) {}
-
-int Screen::code_rows() const {
-  return page_ == kUnit ? diagnostics::code_rows(results_[unit_]) : 0;
+      asking_(false),
+      available_(true),
+      version_(0),
+      made_page_(-1),
+      made_unit_(-1),
+      made_code_(-1) {
+  focus_[kList] = focus_[kUnit] = focus_[kCode] = 0;
+  code_page_.lines = 0;
+  title_[0] = status_[0] = line_[0][0] = line_[1][0] = 0;
 }
 
-int Screen::items() const {
-  switch (page_) {
-    case kList:
-      return 1 + kUnitCount;
-    case kUnit:
-      return 2 + code_rows();
-    case kCode: {
-      CodePage code;
-      return code_page(kUnits[unit_], results_[unit_], code_, details_, &code) && code.lines
-                 ? code.lines
-                 : 1;
-    }
-    case kConfirm:
-      break;
-  }
-  return 2;
+void Screen::show(PageId page, size_t focus) {
+  page_ = page;
+  focus_[page] = focus;
+}
+
+void Screen::open_unit(unsigned unit) {
+  unit_ = unit < kUnitCount ? unit : 0;
+  asking_ = false;
+  show(kUnit, 0);
+}
+
+void Screen::ask() {
+  asking_ = true;
+  question_ = nbt::ui::Dialog();  // "No" first: the answer that changes nothing
 }
 
 void Screen::settle() {
   // A read or a clear took the code away, or moved it: back to its unit.
-  if (page_ == kCode && code_key(results_[unit_], code_) != code_key_) {
-    page_ = kUnit;
-    focus_ = 0;
+  if (page_ == kCode && code_key(results_[unit_], code_) != code_key_) show(kUnit, 0);
+}
+
+void Screen::rows(uint64_t version) {
+  if (version == version_ && made_page_ == page_ && made_unit_ == static_cast<int>(unit_) &&
+      made_code_ == code_) {
+    return;
   }
-  const int count = items();
-  if (focus_ >= count) focus_ = count - 1;
-  if (focus_ < 0) focus_ = 0;
-  if (first_ > focus_) first_ = focus_;
-  if (focus_ >= first_ + layout_.visible) first_ = focus_ - layout_.visible + 1;
-  if (first_ + layout_.visible > count)
-    first_ = count > layout_.visible ? count - layout_.visible : 0;
-}
-
-void Screen::show(Page page, int focus) {
-  page_ = page;
-  focus_ = focus;
-  first_ = 0;
-  settle();
-}
-
-void Screen::turn(int detents) {
-  down_row_ = -1;
-  focus_ += detents;
-  settle();
-}
-
-Screen::Request Screen::push(unsigned* unit) {
-  down_row_ = -1;
-  switch (page_) {
-    case kList:
-      if (focus_ == 0) return kReadAll;
-      unit_ = static_cast<unsigned>(focus_ - 1);
-      show(kUnit, 0);
-      *unit = unit_;
-      // Opening a unit not read yet reads it.
-      return results_[unit_].state == UnitResult::kNotRead ? kRead : kNothing;
-    case kUnit: {
-      *unit = unit_;
-      if (focus_ == 0) return kRead;
-      if (focus_ == 1) {
-        show(kConfirm, 0);  // "No" first
-        return kNothing;
-      }
-      size_t index = 0;
-      const CodeRow row = code_row(results_[unit_], focus_ - 2, &index);
-      if (row != kCodeRow && row != kObdRow) return kNothing;  // "and 3 more"
-      code_ = focus_ - 2;
-      code_key_ = code_key(results_[unit_], code_);
-      show(kCode, 0);
-      // What the unit keeps of its own code goes to the log.
-      return row == kCodeRow ? kDetails : kNothing;
+  version_ = version;
+  made_page_ = page_;
+  made_unit_ = static_cast<int>(unit_);
+  made_code_ = code_;
+  items_.clear();
+  char text[512], value[64];
+  if (page_ == kList) {
+    items_.add(tr(T_READ_ALL), nbt::ui::kItemAction);
+    for (unsigned i = 0; i < kUnitCount; ++i) {
+      summary(results_[i], value, sizeof(value));
+      const bool codes = results_[i].state == UnitResult::kRead && results_[i].total;
+      items_.add(kUnits[i].name, nbt::ui::kItemEntry, value, codes ? nbt::ui::kItemWarn : 0);
+      items_.set_detail(items_.count() - 1, tr(kUnits[i].role));
     }
-    case kCode:
-      return kNothing;
-    case kConfirm:
-      *unit = unit_;
-      if (focus_ == 1) {
+    return;
+  }
+  if (page_ == kCode) {
+    if (!code_page(kUnits[unit_], results_[unit_], code_, details_, &code_page_)) {
+      code_page_.lines = 0;
+      code_page_.title[0] = code_page_.state[0] = code_page_.info[0] = 0;
+    }
+    for (int i = 0; i < code_page_.lines; ++i) {
+      items_.add(code_page_.line[i], nbt::ui::kItemEntry, NULL, nbt::ui::kItemSmall);
+    }
+    return;
+  }
+  const UnitResult& result = results_[unit_];
+  items_.add(tr(T_READ_AGAIN), nbt::ui::kItemAction);
+  items_.add(tr(T_CLEAR_CODES), nbt::ui::kItemAction);
+  const int codes = code_rows(result);
+  for (int row = 0; row < codes; ++row) {
+    size_t at = 0;
+    char code[7];
+    switch (code_row(result, row, &at)) {
+      case kCodeRow: {
+        const Code& c = result.codes[at];
+        format_code(c.dtc, code);
+        code_note(kUnits[unit_], c, text, sizeof(text));
+        items_.add(code, nbt::ui::kItemEntry, code_state(c.status),
+                   (c.status & 0x01) ? nbt::ui::kItemWarn : 0);  // failing now
+        items_.set_detail(items_.count() - 1, text);
+        break;
+      }
+      case kMoreRow:
+        put_number(text, sizeof(text), tr(T_MORE_CODES),
+                   static_cast<long>(result.total - result.count));
+        items_.add(text);
+        break;
+      case kObdRow: {
+        const ObdCode& obd = result.obd_codes[at];
+        const ObdEntry* entry = obd_lookup(obd.code);
+        char kinds[48];
+        format_obd(obd.code, code);
+        obd_kinds(obd.kinds, kinds, sizeof(kinds));
+        putf(value, sizeof(value), "OBD %s", kinds);
+        items_.add(code, nbt::ui::kItemEntry, value,
+                   (obd.kinds & (kObdStored | kObdPermanent)) ? nbt::ui::kItemWarn : 0);
+        items_.set_detail(items_.count() - 1, entry ? obd_title(*entry) : tr(T_MAKER_CODE_ROW));
+        break;
+      }
+      case kNoRow:
+        break;
+    }
+  }
+}
+
+void Screen::fill(nbt::ui::Page& page, uint64_t version, bool available, bool busy) {
+  page = nbt::ui::Page();
+  available_ = available;
+  if (!available) {  // the screen only says so; BACK or Close leaves
+    page.title = tr(T_TITLE);
+    question_.title = tr(T_TITLE);
+    question_.text = tr(T_NO_DIAG);
+    question_.lines = 3;
+    question_.items[0] = nbt::ui::kit::word(nbt::ui::kit::K_CLOSE);
+    question_.item_count = 1;
+    page.dialog = &question_;
+    return;
+  }
+  rows(version);
+  page.items = &items_;
+  page.detail_x = kDetailX;
+  if (page_ == kList) {
+    page.title = tr(T_TITLE);
+    page.busy = busy;
+    overall(results_, busy, line_[0], sizeof(line_[0]));
+    page.add_line(line_[0]);
+    advice(results_, line_[1], sizeof(line_[1]));
+    if (line_[1][0] && !busy) page.add_line(line_[1]);
+  } else if (page_ == kUnit) {
+    const Unit& u = kUnits[unit_];
+    putf(title_, sizeof(title_), "%s - %s", u.name, tr(u.role));
+    page.title = title_;
+    summary(results_[unit_], status_, sizeof(status_));
+    page.status = status_;
+    explain(results_[unit_], line_[0], sizeof(line_[0]));
+    page.add_line(line_[0]);
+  } else {
+    page.title = code_page_.title;
+    page.status = code_page_.state;
+    if (code_page_.info[0]) page.add_line(code_page_.info);
+  }
+  const size_t count = items_.count();
+  if (count && focus_[page_] >= count) focus_[page_] = count - 1;
+  page.focus = focus_[page_];
+  if (asking_ && page_ == kUnit) {
+    const Unit& u = kUnits[unit_];
+    put(line_[1], sizeof(line_[1]), tr(T_CLEAR_QUESTION), u.name, tr(u.role));
+    question_.title = tr(T_CLEAR_TITLE);
+    question_.text = line_[1];
+    question_.lines = 3;
+    question_.items[0] = nbt::ui::kit::word(nbt::ui::kit::K_NO);
+    question_.items[1] = tr(T_CLEAR_YES);
+    question_.item_count = 2;
+    page.dialog = &question_;
+  }
+}
+
+Screen::Request Screen::act(const nbt::ui::Page& page, const Action& action, unsigned* unit) {
+  if (!available_) {
+    const bool leave = action.kind == Action::kAnswer || action.kind == Action::kDismiss ||
+                       action.kind == Action::kBack || action.kind == Action::kQuit;
+    return leave ? kClose : kNothing;
+  }
+  if (page.items == &items_) focus_[page_] = page.focus;
+  *unit = unit_;
+  switch (action.kind) {
+    case Action::kQuit:
+      return kClose;
+    case Action::kAnswer:
+      if (!asking_) return kNothing;
+      asking_ = false;
+      if (action.index == 1) {  // Yes, clear them
         show(kUnit, 0);
         return kClear;
       }
+      nbt::app::log_info("%s: clear: kept", kUnits[unit_].name);
       show(kUnit, 1);
       return kNothing;
+    case Action::kDismiss:
+      if (asking_) {
+        nbt::app::log_info("%s: clear: kept", kUnits[unit_].name);
+        show(kUnit, 1);
+      }
+      asking_ = false;
+      return kNothing;
+    case Action::kBack:
+      if (page_ == kList) return kClose;
+      if (page_ == kCode) {
+        show(kUnit, static_cast<size_t>(2 + code_));
+      } else {
+        show(kList, 1 + unit_);
+      }
+      return kNothing;
+    case Action::kChoose:
+      break;
+    default:
+      return kNothing;
   }
-  return kNothing;
-}
-
-Screen::Request Screen::back() {
-  down_row_ = -1;
-  if (page_ == kList) return kClose;
-  if (page_ == kConfirm) {
-    show(kUnit, 1);
-  } else if (page_ == kCode) {
-    show(kUnit, 2 + code_);
-  } else {
-    show(kList, 1 + static_cast<int>(unit_));
-  }
-  return kNothing;
-}
-
-int Screen::row_at(int x, int y) const {
-  const int below = y - layout_.list_top;
-  if (x < layout_.margin / 2 || x >= layout_.width - layout_.margin / 2 || below < 0) return -1;
-  const int row = first_ + below / layout_.row;
-  return below / layout_.row < layout_.visible && row < items() ? row : -1;
-}
-
-Screen::Request Screen::touch(const nbt::touch::Event& event, unsigned* unit) {
-  if (event.phase == nbt::touch::Down) {
-    down_row_ = row_at(event.x, event.y);
-    down_x_ = event.x;
-    down_y_ = step_y_ = event.y;
-    dragged_ = false;
-    return kNothing;
-  }
-  if (event.phase == nbt::touch::Cancel) {
-    down_row_ = -1;
-    return kNothing;
-  }
-  const int dx = event.x - down_x_, dy = event.y - down_y_;
-  if (!dragged_ && abs(dy) > layout_.row / 2 && abs(dy) >= abs(dx)) dragged_ = true;
-  if (dragged_) {  // a drag moves the focus, a row's height per step
-    const int steps = (step_y_ - event.y) / layout_.row;
-    if (steps) {
-      step_y_ -= steps * layout_.row;
-      const int row = down_row_;
-      turn(steps);
-      down_row_ = row;
+  const size_t index = action.index;
+  switch (page_) {
+    case kList:
+      if (index == 0) return kReadAll;
+      unit_ = static_cast<unsigned>(index - 1);
+      *unit = unit_;
+      show(kUnit, 0);
+      // Opening a unit not read yet reads it.
+      return results_[unit_].state == UnitResult::kNotRead ? kRead : kNothing;
+    case kUnit: {
+      if (index == 0) return kRead;
+      if (index == 1) {
+        nbt::app::log_info("%s: clear: asked", kUnits[unit_].name);
+        ask();
+        return kNothing;
+      }
+      size_t at = 0;
+      const int row = static_cast<int>(index) - 2;
+      const CodeRow kind = code_row(results_[unit_], row, &at);
+      if (kind != kCodeRow && kind != kObdRow) return kNothing;  // "and 3 more"
+      code_ = row;
+      code_key_ = code_key(results_[unit_], code_);
+      show(kCode, 0);
+      // What the unit keeps of its own code: asked, and logged.
+      return kind == kCodeRow ? kDetails : kNothing;
     }
-  }
-  if (event.phase != nbt::touch::Up) return kNothing;
-  const int row = down_row_;
-  down_row_ = -1;
-  if (dx > layout_.width / 4 && abs(dy) < dx / 2) return back();  // a swipe to the right
-  if (!dragged_ && abs(dx) <= layout_.row / 2 && row >= 0 && row == row_at(event.x, event.y)) {
-    focus_ = row;
-    settle();
-    return push(unit);
+    case kCode:
+      break;
   }
   return kNothing;
 }

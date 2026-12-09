@@ -1,95 +1,51 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Diagnostics: the fault codes of the car's main control units, read and
  * cleared through NBT Manager's diagnostics (capability `diag`), on the iDrive
- * screen and on the phone (capability `companion`). The screen is made of
- * LVGL objects (third_party/lvgl) in NBT Manager's look: src/view.cpp builds
- * it, src/display_gl.cpp shows LVGL's buffer in the SDK's window. */
+ * screen and on the phone (capability `companion`). The screen is drawn by the
+ * NBT App SDK's UI kit (nbt/ui/, LVGL 9) in NBT Manager's look, its theme and
+ * language: src/screen.cpp fills its pages. */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#include "display_gl.hpp"
+#include "fault_fonts.hpp"
 #include "fault_text.hpp"
 #include "i18n.hpp"
-#include "frame_timing.hpp"
-#include "lvgl.h"
-#include "nbt/app/back_gesture.hpp"
 #include "nbt/app/clock.hpp"
 #include "nbt/app/lifecycle.hpp"
 #include "nbt/app/log.hpp"
-#include "nbt/app/video.hpp"
-#include "nbt/controller/input.hpp"
+#include "nbt/ui/window.hpp"
 #include "phone_page.hpp"
 #include "scanner.hpp"
 #include "screen.hpp"
-#include "theme.hpp"
-#include "view.hpp"
+
+/* src/fonts (make text): the Chinese and Japanese characters of text/, on the
+ * kit's Latin fonts. */
+extern "C" const nbt_ui_font_set diagnostics_fonts;
 
 namespace {
 
 using diagnostics::Screen;
 using diagnostics::UnitResult;
 
-const uint32_t kFrameMs = 16;
-/* The panel's size, for a health check: it has no window. */
-const int kPanelWidth = 1280, kPanelHeight = 480;
-
-/* Input acts at once, in the order it comes. */
-struct Input {
-  nbt::app::BackGesture back;
-  uint64_t now;
-  Screen* screen;
-  diagnostics::Scanner* scanner;
-  const UnitResult* results;
-  bool leave;  // BACK on the list, or a swipe to the right there
-
-  void run(Screen::Request request, unsigned unit) {
-    if (request == Screen::kReadAll) scanner->read_all();
-    if (request == Screen::kRead) scanner->read(unit);
-    if (request == Screen::kClear) scanner->clear(unit);
-    if (request == Screen::kClose) leave = true;
-    size_t index = 0;
-    if (request == Screen::kDetails &&
-        diagnostics::code_row(results[unit], screen->code(), &index) == diagnostics::kCodeRow) {
-      scanner->details(unit, results[unit].codes[index].dtc);
-    }
-  }
-  void push() {
-    unsigned unit = 0;
-    if (scanner->available()) run(screen->push(&unit), unit);
-  }
-  void go_back() { run(screen->back(), 0); }
-};
-
-void on_touch(void* context, const nbt::touch::Event& event) {
-  Input& in = *static_cast<Input*>(context);
-  unsigned unit = 0;
-  const Screen::Request request = in.screen->touch(event, &unit);
-  // Without diagnostics the screen only says so: a swipe still leaves.
-  if (in.scanner->available() || request == Screen::kClose) in.run(request, unit);
-}
-
-void on_controller(void* context, const nbt_controller_wire_state& state,
-                   const nbt::controller::Event& event) {
-  Input* in = static_cast<Input*>(context);
-  if (event.rotation) in->screen->turn(event.rotation);
-  if (event.pressed & NBT_CONTROLLER_TILT_UP) in->screen->turn(-1);
-  if (event.pressed & NBT_CONTROLLER_TILT_DOWN) in->screen->turn(1);
-  if (event.pressed & NBT_CONTROLLER_PUSH) in->push();
-  // A tap: up a page, and out of the application from the list.
-  if (in->back.update((state.keys & NBT_CONTROLLER_BACK) != 0, in->now, false) ==
-      nbt::app::BackGesture::kTap) {
-    in->go_back();
-  }
-}
-
-uint32_t tick_ms() {
-  return static_cast<uint32_t>(nbt::app::monotonic_ms());
-}
-
 void apply_settings(const nbt::app::Lifecycle& lifecycle) {
   nbt::app::log_set_debug(!strcmp(lifecycle.settings().get("debug_log", "off"), "on"));
+}
+
+/* A health check draws each page once, off screen, so the check covers
+ * them; their digests go to the log (make vm-test: the car's must be equal). */
+void draw_all(nbt::ui::Window& window, const UnitResult* results,
+              const diagnostics::CodeDetails* details, uint64_t now) {
+  const char* const names[] = {"list", "unit", "question"};
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+    Screen screen(results, details);
+    if (i >= 1) screen.open_unit(0);
+    if (i == 2) screen.ask();
+    nbt::ui::Page page;
+    screen.fill(page, 0, true, false);
+    window.show(page, now);
+    nbt::app::log_info("page %s %08x", names[i], window.frame().digest());
+  }
 }
 
 }  // namespace
@@ -101,23 +57,18 @@ int main(int argc, char** argv) {
   if (started != 0) return started;
   nbt::app::log_install_crash_handlers();
   apply_settings(lifecycle);
-  diagnostics::set_language(lifecycle.language());
   diagnostics::fault_text_open(lifecycle.assets_dir(), lifecycle.language());
 
-  // A health check (after an install or an update) has no screen, no input
-  // and asks the car nothing.
-  nbt::app::VideoEgl video;
-  const bool user = lifecycle.is_user_mode();
-  if (user) {
-    const nbt::app::VideoConfig window = {diagnostics::tr("Diagnostics"), kPanelWidth,
-                                          kPanelHeight};
-    if (!video.init(lifecycle.surface_id(), &window)) {
-      nbt::app::log_info("no window: the car will not show it");
-      return 1;
-    }
-  }
-  const int width = user ? video.window_width() : kPanelWidth;
-  const int height = user ? video.window_height() : kPanelHeight;
+  // The window on a user launch; a health check (after an install or an
+  // update) only draws, off screen, at the panel's size, and asks the car
+  // nothing.
+  nbt::app::log_stage("window");
+  diagnostics::FaultFonts fonts;
+  diagnostics::fault_fonts(diagnostics_fonts, &fonts);
+  nbt::ui::Window window;
+  const nbt::ui::WindowConfig look = {"Diagnostics", 0, 0, false, &fonts.set, 0};
+  if (!window.open(lifecycle, look)) return 1;
+  const bool user = window.has_window();
   diagnostics::Scanner scanner;
   diagnostics::PhonePage phone;
   if (user) {
@@ -125,74 +76,54 @@ int main(int argc, char** argv) {
                        phone.init() ? "on" : "off");
   }
 
-  // LVGL, the screen and one frame: also in a health check, off screen, so
-  // the check covers them.
   UnitResult results[diagnostics::kUnitCount];
   diagnostics::CodeDetails details;
   diagnostics::clear_details(&details);
   uint64_t version = scanner.snapshot(results, &details);
-  diagnostics::install_lvgl_log();
-  lv_init();
-  lv_tick_set_cb(&tick_ms);
-  diagnostics::DisplayGl display;
-  Screen screen(results, &details, width, height);
-  diagnostics::View view(diagnostics::palette(getenv("NBT_THEME")));
-  if (!display.init(width, height, user)) {
-    nbt::app::log_info("the screen could not be built (%dx%d)", width, height);
-    return 1;
-  }
-  (void)view.show(screen, results, version, !user || scanner.available(), false);
-  lv_refr_now(NULL);
-  if (display.take_frame() && user) {
-    display.draw(width, height);
-    video.swap();
-  }
-  if (!user) {  // the health check: the desktop's and the car's must be equal (make vm-test)
-    nbt::app::log_info("first frame %08x", display.digest());
-  }
-  nbt::app::log_info("ready, %dx%d, caps %s", width, height, lifecycle.bridge_caps());
+  if (!user) draw_all(window, results, &details, nbt::app::monotonic_ms());
+  nbt::app::log_info("ready, %dx%d, caps %s", window.width(), window.height(),
+                     lifecycle.bridge_caps());
   if (!lifecycle.send_ready()) return 1;
+  nbt::app::log_stage("running");
 
-  nbt::controller::Input controller;
-  nbt::touch::Pointer pointer;
-  Input input;
-  input.now = 0;
-  input.screen = &screen;
-  input.scanner = &scanner;
-  input.results = results;
-  input.leave = false;
-  diagnostics::FrameTiming timing(kFrameMs);
+  Screen screen(results, &details);
+  nbt::ui::Page page;
+  const bool available = !user || scanner.available();
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
-    input.now = now;
+    window.poll(now);
     version = scanner.snapshot(results, &details);
     screen.settle();
-    pointer.poll(lifecycle.touch_fd(), width, height, &on_touch, &input);
-    if (lifecycle.controller_fd() >= 0) {
-      controller.poll(lifecycle.controller_fd(), &on_controller, &input);
-    }
-    if (input.back.poll(now) == nbt::app::BackGesture::kLongHold) {
-      nbt::app::log_info("BACK held: closing");
-      lifecycle.request_stop();
-    }
-    nbt::app::HostEvent event;
-    while (user && video.poll_event(&event)) {  // the desktop build's window
-      if (event.type == nbt::app::HostEvent::kClose) lifecycle.request_stop();
-      if (event.type != nbt::app::HostEvent::kKeyDown) continue;
-      if (event.key == nbt::app::kHostKeyEscape) lifecycle.request_stop();
-      if (event.key == nbt::app::kHostKeyUp) screen.turn(-1);
-      if (event.key == nbt::app::kHostKeyDown) screen.turn(1);
-      if (event.key == nbt::app::kHostKeyReturn) input.push();
-      if (event.key == nbt::app::kHostKeyBackspace) input.go_back();
-    }
-    if (input.leave) {
-      nbt::app::log_info("BACK: closing");
-      lifecycle.request_stop();
+    screen.fill(page, version, available, scanner.busy());
+    for (nbt::ui::NavEvent event; window.next(now, &event);) {
+      const nbt::ui::Action action = window.handle(page, event);
+      if (action.kind == nbt::ui::Action::kQuit) {
+        nbt::app::log_info("BACK held: closing");
+        lifecycle.request_stop();
+        break;
+      }
+      unsigned unit = 0;
+      const Screen::Request request = screen.act(page, action, &unit);
+      if (request == Screen::kReadAll) scanner.read_all();
+      if (request == Screen::kRead) scanner.read(unit);
+      if (request == Screen::kClear) scanner.clear(unit);
+      if (request == Screen::kDetails) {
+        size_t index = 0;
+        if (diagnostics::code_row(results[unit], screen.code(), &index) == diagnostics::kCodeRow) {
+          scanner.details(unit, results[unit].codes[index].dtc);
+        }
+      }
+      if (request == Screen::kClose) {
+        nbt::app::log_info("BACK: closing");
+        lifecycle.request_stop();
+        break;
+      }
+      version = scanner.snapshot(results, &details);
+      screen.settle();
+      screen.fill(page, version, available, scanner.busy());
     }
 
-    version = scanner.snapshot(results, &details);
-    screen.settle();
-    const bool busy = scanner.busy();
+    // The phone page goes its own way: its own unit and code shown.
     unsigned unit = 0;
     uint32_t dtc = 0;
     switch (phone.next(&unit, &dtc)) {
@@ -208,35 +139,30 @@ int main(int argc, char** argv) {
       case diagnostics::PhonePage::kNone:
         break;
     }
+    version = scanner.snapshot(results, &details);
+    screen.settle();
+    const bool busy = scanner.busy();
     phone.show(results, details, busy);  // written only when it changed
 
     char status[25];
-    diagnostics::overall(results, busy, true, status, sizeof(status));  // at most 24
+    diagnostics::status_line(results, busy, status, sizeof(status));  // ASCII, at most 24
     bool changed = false;
     lifecycle.tick(now, status, &changed);
     if (changed) apply_settings(lifecycle);
-    (void)lifecycle.consume_show_requested();
+    (void)lifecycle.consume_show_requested();  // always on screen: nothing to bring forward
 
-    (void)view.show(screen, results, version, !user || scanner.available(), busy);
-    const uint64_t drawing = diagnostics::FrameTiming::now_us();
-    lv_timer_handler();
-    if (display.take_frame() && user) {
-      const uint64_t drawn = diagnostics::FrameTiming::now_us();
-      display.draw(width, height);
-      video.swap();
-      timing.frame(drawing, drawn, diagnostics::FrameTiming::now_us());
-    }
-    const uint64_t spent = nbt::app::monotonic_ms() - now;
-    usleep(static_cast<useconds_t>((spent < kFrameMs ? kFrameMs - spent : 1) * 1000));
+    screen.fill(page, version, available, busy);
+    window.show(page, now);
+    // The scanner's thread changes the results: look again soon while it
+    // works, and for the phone's taps while it shows the page.
+    window.wait(busy ? 50 : phone.available() ? 100 : 1000);
   }
 
   nbt::app::log_stage("closing");
   lifecycle.send_ready();
   const bool scanner_stopped = scanner.stop(1200);
-  display.shutdown();
-  lv_deinit();
+  window.close();
   diagnostics::fault_text_close();
-  video.shutdown();
   if (!scanner_stopped) {
     nbt::app::log_info("scanner: still busy while closing; finishing exit");
     lifecycle.close_fds();

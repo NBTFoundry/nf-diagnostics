@@ -5,7 +5,6 @@ fault codes through a stand-in for NBT Manager's diagnostics and the phone
 page; the signed package's declaration; the notices being current."""
 
 import os
-import json
 from pathlib import Path
 import re
 import select
@@ -19,6 +18,8 @@ import tempfile
 import threading
 import time
 import unittest
+
+from test_ui_text import catalog, fill
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = Path(os.environ.get("NBT_DIAGNOSTICS_APP", ROOT / "build/nbt-diagnostics-host"))
@@ -319,7 +320,7 @@ class FaultCodesTest(unittest.TestCase):
                    "it": "Regolazione", "es": "Regulación", "zh": "增压", "ja": "チャージ圧"}
         for language in samples:
             with self.subTest(language=language):
-                ui = json.loads((ROOT / "data/ui" / (language + ".json")).read_text())
+                ui = catalog(language)
                 self.sequence, self.lines = 0, []
                 self.events.write_text("")
                 (self.tmp / "page").write_text("")
@@ -327,44 +328,44 @@ class FaultCodesTest(unittest.TestCase):
                                   11: self.page_fd}, language=language)
                 app.wait("fault titles: " + language + ", English available")
                 app.wait("ready, 1280x480")
-                self.wait_page(ui["Not read yet."])
-                self.assertIn(ui["Read all units"], self.page())
+                self.wait_page(ui["not_read_yet"])
+                self.assertIn(ui["read_all"], self.page())
                 self.tap("read")
-                self.wait_page(ui["%u fault codes in %u units."] % (3, 2))
+                self.wait_page(fill(ui["overall_codes_units"], 3, 2))
                 self.tap("units", "u0")
                 self.wait_page(samples[language])
                 self.tap("codes", "k1120308")
                 self.wait_page("title\tDME - 120308\n")
-                self.wait_page(ui["Seen %d times."] % 5)
+                self.wait_page(fill(ui["seen_times"], 5))
                 separator = {"fr": " ", "de": ".", "it": ".", "es": "."}.get(language, ",")
-                self.assertIn(ui["First seen at %s km, last at %s km."] %
-                              ("45" + separator + "120", "46" + separator + "816"), self.page())
+                self.assertIn(fill(ui["seen_between"], "45" + separator + "120", "46" + separator + "816"),
+                              self.page())
                 self.wait_page(samples[language])
-                self.assertIn(ui["State: %s."] % ui["active"], self.page())
-                self.assertIn(ui["BMW: have it checked at the next stop."], self.page())
+                self.assertIn(fill(ui["phone_state"], ui["state_active"]), self.page())
+                self.assertIn(ui["class_next_stop"], self.page())
                 self.tap("unit")
-                self.wait_page("title\tDME - " + ui["engine"] + "\n")
+                self.wait_page("title\tDME - " + ui["role_engine"] + "\n")
                 self.tap("clear0")
-                self.wait_page(ui["Clear every fault code of %s (%s)? Only while the car stands still."] % ("DME", ui["engine"]))
+                self.wait_page(fill(ui["clear_question"], "DME", ui["role_engine"]))
                 self.car.moving = True
                 self.tap("yes")
-                self.wait_page(ui["Stop the car, then clear."])
+                self.wait_page(ui["explain_not_parked"])
                 self.car.moving = False
                 self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_translated_ui_survives_missing_fault_catalogues(self):
-        ui = json.loads((ROOT / "data/ui/zh.json").read_text())
+        ui = catalog("zh")
         app = self.launch("show,diag,companion", {10: self.diag_app.fileno(),
                           11: self.page_fd}, language="zh", assets=self.tmp / "absent")
         app.wait("fault titles: en, English missing")
-        self.wait_page(ui["Not read yet."])
+        self.wait_page(ui["not_read_yet"])
         self.tap("read")
-        self.wait_page(ui["%u fault codes in %u units."] % (3, 2))
+        self.wait_page(fill(ui["overall_codes_units"], 3, 2))
         self.tap("units", "u0")
-        self.wait_page("title\tDME - " + ui["engine"] + "\n")
+        self.wait_page("title\tDME - " + ui["role_engine"] + "\n")
         self.tap("codes", "k1120308")
-        self.wait_page(ui["Seen %d times."] % 5)
-        self.assertIn(ui["State: %s."] % ui["active"], self.page())
+        self.wait_page(fill(ui["seen_times"], 5))
+        self.assertIn(fill(ui["phone_state"], ui["state_active"]), self.page())
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_touch_selects_the_engine_and_keeps_the_clear_confirmation(self):
@@ -377,11 +378,14 @@ class FaultCodesTest(unittest.TestCase):
                   fixed={10: self.diag_app.fileno(), 12: reader.fileno()})
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(r"diagnostics on")
-        for seq, y in enumerate((142, 142, 142, 142, 100, 100)):
-            # Open DME, select Clear codes, then No.
-            sender.send(struct.pack("<BBBBIHHBBHH", 84, 1, 1, 0, seq, 1280, 480, 0,
-                                    1 if seq % 2 == 0 else 3, 100, y))
-        app.wait(r"DME: read: state 2, 2 codes")
+        # Open DME (the second row), choose Clear codes (the unit's second
+        # row, where DME was), then No in the question; a page drawn after each.
+        for seq, (x, y) in enumerate(((100, 210), (100, 210), (400, 300))):
+            for phase in (1, 3):  # down, up
+                sender.send(struct.pack("<BBBBIHHBBHH", 84, 1, 1, 0, 2 * seq + phase // 3, 1280, 480,
+                                        0, phase, x, y))
+            app.wait((r"DME: read: state 2, 2 codes", r"DME: clear: asked", r"DME: clear: kept")[seq])
+            time.sleep(0.3)
         self.assertEqual(app.stop(), 0)
         self.assertFalse(any(uds.startswith(b"\x14") for _, uds in self.car.asked))
 

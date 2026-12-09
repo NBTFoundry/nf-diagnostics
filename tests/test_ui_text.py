@@ -1,42 +1,55 @@
 # SPDX-License-Identifier: MPL-2.0
-import ast
-import json
+"""The texts (text/, the SDK's tools/ui_text.py): every one in use, the
+phone's limits, and how counts fill them and cuts keep whole characters."""
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import unittest
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import ui_text
+LANGUAGES = ("en", "fr", "de", "it", "es", "zh", "ja")
+ROLES = ("engine", "second_engine", "gearbox", "transfer_case", "stability", "airbags", "steering",
+         "body")
+
+
+def catalog(language):
+    """text/<language>.txt as {key: text}."""
+    texts = {}
+    for line in (ROOT / "text" / f"{language}.txt").read_text(encoding="utf-8").splitlines():
+        key, sep, text = line.partition(" = ")
+        if sep and not line.startswith("#"):
+            texts[key] = text.rstrip()
+    return texts
+
+
+def fill(text, *values):
+    for number, value in enumerate(values, 1):
+        text = text.replace("{%d}" % number, str(value))
+    return text
+
 
 class UiTextTest(unittest.TestCase):
-    def test_complete_catalogues_and_generated_tables(self):
-        catalogs = ui_text.load()
-        self.assertEqual(len(catalogs), 7)
-        self.assertGreater(len(catalogs["en"]), 100)
-        subprocess.run([sys.executable, str(ROOT / "tools/ui_text.py"), "--check"], check=True)
-        for file in ("units.cpp", "view.cpp", "phone_page.cpp", "obd.cpp", "main.cpp"):
-            source = (ROOT / "src" / file).read_text()
-            for literal in re.findall(r'tr\(("(?:\\.|[^"\\])*")\)', source):
-                self.assertIn(ast.literal_eval(literal), catalogs["en"], file)
+    def test_every_text_is_used(self):
+        source = "".join(p.read_text() for p in (ROOT / "src").glob("*.cpp") if p.name != "text.cpp")
+        used = set(re.findall(r"\bT_([A-Z0-9_]+)\b", source))
+        unused = [key for key in catalog("en") if key.upper() not in used]
+        self.assertEqual(unused, [])
 
-    def test_translated_glyphs_and_confirmation_lengths(self):
-        glyphs = json.loads((ROOT / "src/fonts/glyphs.json").read_text())["characters"]
-        catalogs = ui_text.load()
-        for lang, catalog in catalogs.items():
-            face = "sc" if lang == "zh" else "jp" if lang == "ja" else "latin"
-            supported = set(glyphs[face]) | {chr(c) for c in range(32, 127)} | {"°", "•"}
-            missing = {c for text in catalog.values() for c in text if c not in supported}
-            self.assertEqual(missing, set(), lang)
-            self.assertLessEqual(len(catalog["active: failing now. stored: failed before, not now. pending: seen, not confirmed."].encode()), 120)
-            for role in ("engine", "second engine", "gearbox", "transfer case", "stability", "airbags", "steering", "body"):
-                value = catalog["Clear every fault code of %s (%s)? Only while the car stands still."] % ("DME2", catalog[role])
-                self.assertLessEqual(len(value.encode()), 120, (lang, role))
+    def test_the_phone_texts_fit_its_lines(self):
+        """A phone page's text takes 120 bytes: the legend and the question
+        with each unit's role."""
+        for language in LANGUAGES:
+            texts = catalog(language)
+            self.assertLessEqual(len(texts["phone_legend"].encode()), 120, language)
+            for role in ROLES:
+                question = fill(texts["clear_question"], "DME2", texts["role_" + role])
+                self.assertLessEqual(len(question.encode()), 120, (language, role))
+
 
 APP = Path(os.environ.get("NBT_DIAGNOSTICS_APP", ROOT / "build/nbt-diagnostics-host"))
 PROBE = APP.parent / ("ui-probe-asan" if APP.name.endswith("asan") else "ui-probe")
+
 
 @unittest.skipUnless(PROBE.exists(), "build the UI formatting probe")
 class UiFormattingTest(unittest.TestCase):
@@ -44,15 +57,16 @@ class UiFormattingTest(unittest.TestCase):
         return subprocess.check_output([str(PROBE), language, str(count), str(size)], text=True).splitlines()
 
     def test_counts_and_english_fallback(self):
-        for lang, catalog in ui_text.load().items():
+        for language in LANGUAGES:
+            texts = catalog(language)
             for count in (0, 1, 5, 255):
-                key = "Seen %d times or more." if count >= 255 else "Seen %d time." if count == 1 else "Seen %d times."
-                self.assertEqual(self.run_probe(lang, count)[:2], [lang, catalog[key] % count])
+                key = "seen_255" if count >= 255 else "seen_once" if count == 1 else "seen_times"
+                self.assertEqual(self.run_probe(language, count)[:2], [language, fill(texts[key], count)])
         self.assertEqual(self.run_probe("fr-FR", 1)[:2], ["en", "Seen 1 time."])
 
     def test_truncation_always_keeps_utf8_and_the_buffer_boundary(self):
-        for lang in ui_text.LANGUAGES:
+        for language in LANGUAGES:
             for size in range(1, 32):
-                lines = self.run_probe(lang, 5, size)
+                lines = self.run_probe(language, 5, size)
                 for line in lines[1:]:
                     self.assertLess(len(line.encode()), size)

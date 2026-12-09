@@ -5,9 +5,9 @@
 Ours (MPL-2.0), the third-party notices of the NBT App SDK it links
 (NBT_SDK_DIR, default ../sdk), and picolibc, which the NBT toolchain's
 runtime links statically (NBT_TOOLCHAIN, default the SDK's installed
-release), and LVGL with its built-in fonts (third_party/lvgl), read from the
-submodule's own files, never retyped. Run again (`make notice`) when a dependency, the SDK or
-the toolchain changes, and after tools/make_obd_text.py; with --check
+release), read from their own files, never retyped; the SDK's carry its UI
+kit's (LVGL, its fonts). Run again (`make notice`) when a dependency, the SDK
+or the toolchain changes, and after tools/make_obd_text.py; with --check
 (`make test`), fails when the file is out of date.
 """
 import os
@@ -39,18 +39,6 @@ def toolchain() -> Path:
     return SDK / "toolchain" / f"nbt-toolchain-{version.group(1)}"
 
 
-def lvgl_parts(lvgl: Path):
-    """LVGL and what its built-in Montserrat fonts carry."""
-    fonts = lvgl / "scripts/generators/built_in_font/font_license"
-    return [
-        "LVGL, the widgets and their software renderer (third_party/lvgl)\nhttps://github.com/lvgl/lvgl\n\n"
-        + (lvgl / "LICENCE.txt").read_text(),
-        "Montserrat Medium, LVGL's built-in text fonts\n\n" + (fonts / "Montserrat/OFL.txt").read_text(),
-        "Font Awesome, the symbols in LVGL's built-in fonts\n\n"
-        + (fonts / "FontAwesome5/LICENSE.txt").read_text(),
-    ]
-
-
 def obdex_commit() -> str:
     """The OBDex commit tools/make_obd_text.py read, from its output's header."""
     head = (ROOT / "src/generated/obd_text.cpp").read_text(errors="replace")[:400]
@@ -71,13 +59,13 @@ def main():
         "Head-unit risk and disclaimer\n\n" + (ROOT / "DISCLAIMER.md").read_text().split("\n", 2)[2],
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
-        *lvgl_parts(ROOT / "third_party/lvgl"),
         "SQLite, statically linked memory database reader (public domain)\n"
         "https://sqlite.org\n\n" + (ROOT / "third_party/sqlite/LICENSE.md").read_text(),
         "Zstandard 1.5.7, statically linked decoder (BSD-3-Clause)\n"
         "https://github.com/facebook/zstd\n\n" + (ROOT / "third_party/zstd/LICENSE").read_text(),
-        "Noto Sans CJK Regular 2.004, title glyphs (SIL OFL 1.1)\n"
-        "https://github.com/notofonts/noto-cjk\n\n" + (ROOT / "src/fonts/OFL-NotoSansCJK.txt").read_text(),
+        "Noto Sans CJK Regular 2.004, the Chinese and Japanese glyphs of the texts (src/fonts)\n"
+        "and the fault titles' glyphs (src/fault_fonts) (SIL OFL 1.1)\n"
+        "https://github.com/notofonts/noto-cjk\n\n" + (ROOT / "src/fault_fonts/OFL-NotoSansCJK.txt").read_text(),
         "OBD-II code titles and likeliest causes (src/generated/obd_text.cpp), from OBDex\n"
         "https://github.com/foerbsnavi/OBDex, " + obdex_commit() + "\n"
         "Data dedicated to the public domain by its contributors (CC0-1.0); its descriptions are\n"

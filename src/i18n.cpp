@@ -1,65 +1,70 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "i18n.hpp"
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+
 namespace diagnostics {
-extern const char* const kUiMessages[][7];
-extern const unsigned kUiMessageCount;
+
 namespace {
-unsigned current_language = 0;
-const char* const codes[] = {"en", "fr", "de", "it", "es", "zh", "ja"};
+
+const size_t kFullMax = 1024;  // a text before it is cut to its buffer
+
 }  // namespace
-void set_language(const char* code) {
-  current_language = 0;
-  for (unsigned i = 0; code && i < 7; ++i) {
-    if (!strcmp(code, codes[i])) current_language = i;
-  }
-}
+
 const char* ui_language() {
-  return codes[current_language];
+  return nbt::ui::language_code(nbt::ui::language());
 }
-const char* tr(const char* english) {
-  unsigned low = 0, high = kUiMessageCount;
-  while (low < high) {
-    const unsigned at = low + (high - low) / 2;
-    if (strcmp(kUiMessages[at][0], english) < 0)
-      low = at + 1;
-    else
-      high = at;
-  }
-  return low < kUiMessageCount && !strcmp(kUiMessages[low][0], english)
-             ? kUiMessages[low][current_language]
-             : english;
+
+TextId plural(unsigned long count, TextId one, TextId many) {
+  return count == 1 ? one : many;
 }
-const char* trn(const char* one, const char* many, unsigned count) {
-  return tr(count == 1 ? one : many);
-}
-void format_text(char* out, size_t size, const char* format, ...) {
+
+void fit(char* out, size_t size, const char* text) {
   if (!size) return;
-  va_list args;
-  va_start(args, format);
-  const int length = vsnprintf(out, size, tr(format), args);
-  va_end(args);
-  if (length < 0) {
-    out[0] = 0;
+  const size_t n = strlen(text);
+  if (n < size) {
+    memcpy(out, text, n + 1);
     return;
   }
-  if (static_cast<size_t>(length) < size) return;
-  if (size > 4) {
-    size_t at = size - 4;
-    while (at && (static_cast<unsigned char>(out[at]) & 0xC0) == 0x80) --at;
-    memcpy(out + at, "...", 4);
-  } else {
-    // These tiny buffers hold protocol identifiers; still avoid partial UTF-8.
-    size_t keep = size - 1, start = keep;
-    while (start && (static_cast<unsigned char>(out[start - 1]) & 0xC0) == 0x80) --start;
-    if (start) {
-      const unsigned char lead = static_cast<unsigned char>(out[start - 1]);
-      const size_t need = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
-      if (keep - (start - 1) < need) keep = start - 1;
-    }
-    out[keep] = 0;
+  if (size <= 4) {  // no room for dots: a whole character less
+    nbt::ui::utf8_copy(out, size, text);
+    return;
   }
+  size_t keep = size - 4;
+  while (keep && (static_cast<unsigned char>(text[keep]) & 0xC0) == 0x80) --keep;
+  memcpy(out, text, keep);
+  memcpy(out + keep, "...", 4);
 }
+
+void put(char* out, size_t size, const char* text, const char* a, const char* b) {
+  char full[kFullMax];
+  nbt::ui::textf(full, sizeof(full), text, a, b);
+  fit(out, size, full);
+}
+
+void put_number(char* out, size_t size, const char* text, long a) {
+  char number[24];
+  snprintf(number, sizeof(number), "%ld", a);
+  put(out, size, text, number);
+}
+
+void put_numbers(char* out, size_t size, const char* text, long a, long b) {
+  char first[24], second[24];
+  snprintf(first, sizeof(first), "%ld", a);
+  snprintf(second, sizeof(second), "%ld", b);
+  put(out, size, text, first, second);
+}
+
+void putf(char* out, size_t size, const char* format, ...) {
+  char full[kFullMax];
+  va_list args;
+  va_start(args, format);
+  const int n = vsnprintf(full, sizeof(full), format, args);
+  va_end(args);
+  if (n < 0) full[0] = 0;
+  fit(out, size, full);
+}
+
 }  // namespace diagnostics

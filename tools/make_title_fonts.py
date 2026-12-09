@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Generate font fallbacks for every character in the seven title databases.
+"""Generates the fault titles' fonts (src/fault_fonts): every character of
+the seven title databases (data/fault_text/assets) beyond ASCII, at the
+sizes of the UI kit's line font (14 px, and 28 px on the car's panel), where
+the titles appear. They are fallbacks after the kit's fonts (src/fault_fonts.cpp):
+the screen's own texts take the application's font set (make text).
 
-Uses Pillow and fontTools; NotoSansCJK-Regular.ttc (SIL OFL 1.1).
-The Latin face in LVGL remains the primary font. SC and JP use their native
-Noto forms. Pass --cjk /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc.
+    tools/make_title_fonts.py --cjk /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+
+Uses Pillow and fontTools; NotoSansCJK-Regular.ttc (SIL OFL 1.1). SC and JP
+use their native Noto forms, the Latin languages' rarer characters JP's.
 """
 import argparse
 import hashlib
@@ -16,7 +21,8 @@ import tempfile
 from fontTools.ttLib import TTCollection, TTFont
 from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "src/fonts"
+OUT = ROOT / "src/fault_fonts"
+SIZES = (14, 28)
 LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja")
 
 class Source:
@@ -149,11 +155,6 @@ def main():
                 chars = {c for (title,) in db.execute("SELECT title FROM fault") for c in title
                          if ord(c) > 126 and ord(c) != 0xB0 and ord(c) != 0x2022}
             needs["sc" if language == "zh-cn" else "jp" if language == "ja" else "latin"].update(chars)
-    from ui_text import load
-    for code, catalog in load().items():
-        face = "sc" if code == "zh" else "jp" if code == "ja" else "latin"
-        needs[face].update(c for text in catalog.values() for c in text
-                           if ord(c) > 126 and c not in "°•")
     needs["sc"].update(needs["latin"])
     needs["jp"].update(needs["latin"])
     OUT.mkdir(exist_ok=True)
@@ -164,7 +165,7 @@ def main():
         if missing:
             raise SystemExit("Noto lacks: " + repr(sorted(missing)))
         manifest["characters"][face] = "".join(sorted(chars))
-        for size in (20, 24, 28):
+        for size in SIZES:
             drawn = font.at(size)
             glyphs = [(ord(c),) + render(font, drawn, c, size) for c in sorted(chars)]
             metrics = line_metrics(font, glyphs, size)

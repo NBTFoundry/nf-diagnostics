@@ -6,6 +6,9 @@
 #   test-asan         the launches under AddressSanitizer and UBSan
 #   check-static-init nothing of ours runs before main
 #   notice            legal/NOTICE.txt (notice-check: it is current)
+#   text              src/text.* and src/fonts from text/ (the SDK's ui_text.py,
+#                     make_ui_fonts.py; NOTO_CJK); `make test` checks both
+#   title-fonts       src/fault_fonts: the fault titles' characters (NOTO_CJK)
 # For the head unit, with the NBT toolchain, in the form FORM names:
 #   module            build/nbt-diagnostics.so, loaded into NBT Manager's nbt-runner
 #   guest             build/nbt-diagnostics.guest, nbt-runner's child process: the
@@ -46,35 +49,23 @@ ifeq ($(value nbt_stamp),)
 $(error $(NBT_SDK_ROOT) has no nbt-stamp.mk: update that SDK checkout)
 endif
 
-# --- LVGL (MIT), unmodified, a submodule: its own source list, without its
-# demos and examples. Its C++ sources (ThorVG) and assembly are for features
-# left off in src/lv_conf.h. One library per kind of build. ---
-LVGL_PATH := $(abspath third_party/lvgl)
-ifeq ($(wildcard $(LVGL_PATH)/lvgl.mk),)
-$(error no LVGL in $(LVGL_PATH): git submodule update --init)
-endif
-lvgl_saved_cflags := $(CFLAGS)
-lvgl_saved_cxxflags := $(CXXFLAGS)
-include $(LVGL_PATH)/lvgl.mk
-LVGL_SRC := $(sort $(filter $(LVGL_PATH)/src/%,$(CSRCS)))
-CFLAGS := $(lvgl_saved_cflags)
-CXXFLAGS := $(lvgl_saved_cxxflags)
-lvgl_objs = $(patsubst $(LVGL_PATH)/%.c,$(OBJ_DIR)/$(1)/lvgl/%.o,$(LVGL_SRC))
-LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
-
-# --- Our sources ---
-APP_SRC := src/main.cpp src/i18n.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp src/screen.cpp \
-	src/theme.cpp src/view.cpp src/display_gl.cpp src/obd.cpp src/fault_text.cpp \
-	src/generated/obd_text.cpp src/generated/ui_text.cpp
-APP_INC := -I$(BUILD_DIR)/sqlite -Ithird_party/zstd/lib $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
+# --- Our sources: the screens, the texts (text/, generated), the fonts of
+# their Chinese and Japanese characters and of the fault titles (generated,
+# C). The UI kit, its fonts and LVGL come from the SDK (NBT_SDK_UI_*). ---
+APP_SRC := src/main.cpp src/i18n.cpp src/text.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp \
+	src/screen.cpp src/fault_fonts.cpp src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
+FONT_SRC := $(sort $(wildcard src/fonts/*.c) $(wildcard src/fault_fonts/*.c))
+APP_INC := -I$(BUILD_DIR)/sqlite -Ithird_party/zstd/lib $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
+font_objs = $(patsubst %.c,$(OBJ_DIR)/$(1)/%.o,$(FONT_SRC))
 
-# LVGL's own warnings are its business: -w.
+# The C of others (SQLite, Zstandard) and the fonts' data: their warnings
+# are not ours, -w.
 HOST_COMPILE = $(CXX) $(APP_INC) $(APP_CXXFLAGS)
 ASAN_COMPILE = $(HOST_COMPILE) $(ASAN_FLAGS)
-HOST_C_COMPILE = $(CC) -std=gnu99 -O2 -w $(LVGL_DEFS) $(CFLAGS)
+HOST_C_COMPILE = $(CC) -std=gnu99 -O2 -w $(NBT_SDK_INC) $(NBT_SDK_UI_INC) $(CFLAGS)
 
 HOST_APP := $(BUILD_DIR)/nbt-$(APP)-host
 ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
@@ -82,11 +73,11 @@ ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
 APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
 .PHONY: all host test test-asan check-static-init format module guest native native-check vm-test package \
-	notice notice-check fault-assets package-assets vm-languages clean
+	text title-fonts notice notice-check fault-assets package-assets vm-languages clean
 
 all: host test
 
-# Static catalogue reader and fonts, for every build.
+# The fault titles' reader (SQLite, Zstandard), for every build.
 include runtime.mk
 
 # --- Host (Linux, X11) ---
@@ -94,16 +85,11 @@ $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)
 	@mkdir -p $(dir $@)
 	$(HOST_COMPILE) -MMD -MP -c $< -o $@
 
-$(OBJ_DIR)/host/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,host-c)
+$(OBJ_DIR)/host/%.o: %.c $(call stamp,host-c)
 	@mkdir -p $(dir $@)
 	@$(HOST_C_COMPILE) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/liblvgl-host.a: $(call lvgl_objs,host)
-	@rm -f $@
-	@ar rcs $@ $^
-	@echo "liblvgl-host.a: $(words $^) objects"
-
-$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_HOST) $(NBT_SDK_FRONT_HOST_LIBS)
+$(HOST_APP): $(call objs,host,$(APP_SRC)) $(call font_objs,host) $(RUNTIME_HOST) $(NBT_SDK_UI_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 host: $(HOST_APP)
@@ -113,20 +99,40 @@ $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 	@mkdir -p $(dir $@)
 	$(ASAN_COMPILE) -MMD -MP -c $< -o $@
 
-$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(RUNTIME_ASAN) $(NBT_SDK_FRONT_ASAN_LIBS)
+# The fonts are data: one build serves the desktop and the sanitizer.
+$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(call font_objs,host) $(RUNTIME_ASAN) $(NBT_SDK_UI_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
+# --- Texts: text/*.txt into C++, their Chinese and Japanese characters into
+# fonts on the kit's Latin ones (Noto Sans CJK: a distribution's
+# fonts-noto-cjk). The fault titles' fonts come from the title databases
+# (tools/make_title_fonts.py). Generated files are committed; the tests check
+# them. ---
+NOTO_CJK ?= /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+UI_TEXT = $(PYTHON) $(NBT_SDK_ROOT)/tools/ui_text.py --catalog text --header src/text.hpp \
+	--source src/text.cpp --namespace diagnostics --guard NF_DIAGNOSTICS_TEXT_HPP
+UI_FONTS = $(PYTHON) $(NBT_SDK_ROOT)/tools/make_ui_fonts.py --catalog text --out src/fonts
+
+text:
+	$(UI_TEXT)
+	$(UI_FONTS) --kit-latin --cjk "$(NOTO_CJK)" --prefix diagnostics_fonts
+
+title-fonts:
+	$(PYTHON) tools/make_title_fonts.py --cjk "$(NOTO_CJK)"
+
 # --- Tests ---
-SHUTDOWN_SRC := tests/shutdown_test.cpp src/scanner.cpp src/units.cpp src/i18n.cpp src/obd.cpp \
-	src/fault_text.cpp src/generated/obd_text.cpp src/generated/ui_text.cpp
+SHUTDOWN_SRC := tests/shutdown_test.cpp src/scanner.cpp src/units.cpp src/i18n.cpp src/text.cpp \
+	src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
 SHUTDOWN_WRAP := -Wl,--wrap=pthread_create,--wrap=pthread_cond_timedwait,--wrap=clock_gettime
-$(BUILD_DIR)/shutdown-test: $(call objs,host,$(SHUTDOWN_SRC)) $(RUNTIME_HOST) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
+$(BUILD_DIR)/shutdown-test: $(call objs,host,$(SHUTDOWN_SRC)) $(RUNTIME_HOST) $(NBT_SDK_UI_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(SHUTDOWN_WRAP) $(NBT_SDK_HOST_LDLIBS) -o $@
 
-$(BUILD_DIR)/shutdown-test-asan: $(call objs,asan,$(SHUTDOWN_SRC)) $(RUNTIME_ASAN) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
+$(BUILD_DIR)/shutdown-test-asan: $(call objs,asan,$(SHUTDOWN_SRC)) $(RUNTIME_ASAN) $(NBT_SDK_UI_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(SHUTDOWN_WRAP) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe $(BUILD_DIR)/shutdown-test
+	$(UI_TEXT) --check
+	$(UI_FONTS) --check
 	timeout 10s $(BUILD_DIR)/shutdown-test
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
 		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
@@ -136,7 +142,7 @@ test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan 
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues -k Ui
 
-# Our objects only: LVGL has no C++.
+# Our objects only: the fonts are C data.
 check-static-init: $(call objs,host,$(APP_SRC))
 	@set -e; \
 	for obj in $^; do \
@@ -149,7 +155,7 @@ check-static-init: $(call objs,host,$(APP_SRC))
 	+@$(NBT_SDK_MAKE) check-static-init
 
 format:
-	clang-format -i src/*.cpp src/*.hpp
+	clang-format -i $(filter-out src/text.%,$(wildcard src/*.cpp src/*.hpp))
 
 # --- The head unit: built with the NBT toolchain ("make -C ../sdk toolchain"
 # once; sdk/docs/native-apps.md). ---
@@ -158,27 +164,23 @@ format:
 # Manager's nbt-runner, or as a guest, the runner's child process.
 MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
-# The SPDX licence of every linked object, upstream's and ours ("LicenseRef-X
-# AND MPL-2.0"): the link checks it, and refuses GPL or LGPL code in a module.
-APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1 AND BSD-3-Clause AND blessing
+# The SPDX licence of our objects: the code's, the fonts' (OFL-1.1), Zstandard's
+# (BSD-3-Clause) and SQLite's (blessing); the link checks it, and refuses GPL
+# or LGPL code in a module. The SDK's (the kit, LVGL, its fonts) are its own.
+APP_LICENSE := MPL-2.0 AND OFL-1.1 AND BSD-3-Clause AND blessing
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -fno-exceptions \
 	-fno-rtti $(APP_INC)
-MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
+MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(NBT_SDK_INC) $(NBT_SDK_UI_INC)
 
 $(OBJ_DIR)/mod/%.o: %.cpp $(call stamp,mod) | nbt-sdk-mod
 	@mkdir -p $(dir $@)
 	$(MOD_COMPILE) -MMD -MP -c $< -o $@
 
-$(OBJ_DIR)/mod/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,mod-c) | nbt-sdk-mod
+$(OBJ_DIR)/mod/%.o: %.c $(call stamp,mod-c) | nbt-sdk-mod
 	@mkdir -p $(dir $@)
 	@$(MOD_C_COMPILE) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/liblvgl-mod.a: $(call lvgl_objs,mod)
-	@rm -f $@
-	@$(NBT_MOD_AR) rcs $@ $^
-	@echo "liblvgl-mod.a: $(words $^) objects"
-
-MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a $(RUNTIME_MOD)
+MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(call font_objs,mod) $(RUNTIME_MOD)
 
 $(MOD_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_module_link,$@,$(MOD_OBJ),$(APP_LICENSE))
@@ -194,29 +196,22 @@ guest: $(GUEST_APP)
 # when it starts.
 NATIVE_APP := $(BUILD_DIR)/nbt-$(APP)-native
 NATIVE_COMPILE = $(NBT_QNX_CXX) $(NBT_QNX_CXXFLAGS) $(NBT_QNX_SDK_INC) $(APP_INC) $(APP_CXXFLAGS)
-# LVGL with NEON in the released form: the same calling convention (softfp);
-# the toolchain's bare-metal target keeps every access aligned, as the head
-# unit requires.
-NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -mfpu=neon -std=gnu99 -O2 -w $(LVGL_DEFS)
+NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -std=gnu99 -O2 -w $(NBT_SDK_INC) $(NBT_SDK_UI_INC)
 
 $(OBJ_DIR)/native/%.o: %.cpp $(call stamp,native)
 	@mkdir -p $(dir $@)
 	$(NATIVE_COMPILE) -MMD -MP -c $< -o $@
 
-$(OBJ_DIR)/native/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,native-c)
+$(OBJ_DIR)/native/%.o: %.c $(call stamp,native-c)
 	@mkdir -p $(dir $@)
 	@$(NATIVE_C_COMPILE) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/liblvgl-native.a: $(call lvgl_objs,native)
-	@rm -f $@
-	@$(NBT_LLVM_BIN)/llvm-ar rcs $@ $^
-	@echo "liblvgl-native.a: $(words $^) objects"
-
-$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(RUNTIME_NATIVE) $(NBT_SDK_FRONT_QNX_LIBS)
+$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(call font_objs,native) $(RUNTIME_NATIVE) $(NBT_SDK_UI_QNX_LIBS)
 	$(call nbt_qnx_link,$@,$(filter %.o %.a,$^),$(NBT_SDK_QNX_LDLIBS))
 
 $(NATIVE_APP): $(NATIVE_APP)-unstripped
 	$(NBT_LLVM_BIN)/llvm-strip -o $@ $<
+	@size=$$(stat -c %s $@); echo "$@: $$((size / 1024)) KiB ($$size bytes; a package holds 64 MiB)"
 
 native: $(NATIVE_APP)
 
@@ -246,16 +241,18 @@ endif
 # cleanly. ---
 ifeq ($(FORM),native)
 VM_DIR := $(BUILD_DIR)/vm
-# The car's first frame must be the desktop's, every byte (NEON LVGL there):
-# tools/first_frame.py runs the desktop build's health check for it.
+# The car's pages must be the desktop's, every byte (the SDK's NEON LVGL
+# there): tools/first_frame.py runs the desktop build's health check for
+# their digests.
 vm-test: $(NATIVE_APP) $(HOST_APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 	@mkdir -p $(VM_DIR)
 	cp $(NATIVE_APP) $(VM_DIR)/nbt-$(APP)
-	frame="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frame" && \
+	frames="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frames" && \
+	expect=() && while IFS= read -r line; do expect+=(-x "$$line"); done <<< "$$frames" && \
 	QEMU_RUN_SECS=60 $(NBT_SDK_VM_RUN) \
 		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr nbt-$(APP) &" -c "waitfor /none 10" \
 		-c "slay -s TERM nbt-$(APP)" -c "waitfor /none 2" \
-		-x 'ready, 1280x480' -x 'fault titles: fr, English available' -x "$$frame" \
+		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \
 		$(VM_DIR)/nbt-$(APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 else
 VM_RUN := NBT_DATA_DIR=/dev/shmem nbt-runner --nbt-payload /proc/boot/$(notdir $(PAYLOAD))
@@ -269,7 +266,8 @@ vm-test: $(NBT_SDK_RUNNER) $(PAYLOAD)
 		$^
 endif
 
-# Every translated header and status line, including full CJK glyph rendering.
+# Every language's pages, the car's against the desktop's (Chinese and
+# Japanese glyphs drawn too).
 vm-languages: $(NATIVE_APP) $(HOST_APP)
 	$(PYTHON) tools/check_language_frames.py --host $(HOST_APP) --native $(NATIVE_APP) --sdk $(NBT_SDK_ROOT)
 

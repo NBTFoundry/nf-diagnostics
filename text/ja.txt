@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = 診断
+
+# The control units' roles
+role_engine = エンジン
+role_second_engine = 第2エンジン
+role_gearbox = トランスミッション
+role_transfer_case = トランスファー
+role_stability = 車両安定制御
+role_airbags = エアバッグ
+role_steering = ステアリング
+role_body = ボディ
+
+# A code's state
+state_active = 現在発生中
+state_stored = 記憶済み
+state_pending = 保留中
+state_permanent = 恒久
+
+# A unit's state in a few words (lists)
+summary_not_read = 未読
+summary_reading = 読取中…
+summary_clearing = 消去中…
+summary_no_answer = 応答なし
+summary_refused = 拒否（{1}）
+summary_not_reached = 接続できません
+summary_no_gateway = ゲートウェイなし
+summary_gateway_busy = ゲートウェイ使用中
+summary_not_parked = 停車して消去
+summary_failed = 失敗
+summary_obd_code = OBDコード {1} 件
+summary_obd_codes = OBDコード {1} 件
+summary_code = コード {1} 件
+summary_codes = コード {1} 件
+summary_cleared = 消去済み、コードなし
+summary_no_codes = コードなし
+
+# The car as a whole
+overall_reading = 車両を読取中…
+overall_code_unit = 故障コード {1} 件、ユニット {2} 台。
+overall_code_units = 故障コード {1} 件、ユニット {2} 台。
+overall_codes_unit = 故障コード {1} 件、ユニット {2} 台。
+overall_codes_units = 故障コード {1} 件、ユニット {2} 台。
+no_fault_codes = 故障コードはありません。
+overall_no_gateway = ゲートウェイに接続できません。
+overall_no_answer = どのユニットからも応答がありません。
+not_read_yet = まだ読み取っていません。
+advice_ignition = エンジン制御ユニットが応答しません。イグニッションはオンですか？
+advice_head_unit = ヘッドユニット経由で読取。
+advice_gateway = 車両ゲートウェイ経由で読取。
+
+# A unit's state in a sentence
+explain_reading = 読取中…
+explain_clearing = 消去中…
+explain_no_answer = 応答なし：未装備、またはイグニッションがオフです。
+explain_refused = ユニットが要求を拒否しました（コード {1}）。
+explain_not_reached = ヘッドユニット経由で接続不可。イグニッションはオンですか？
+explain_no_gateway = NBT Manager がゲートウェイに接続できませんでした。
+explain_gateway_busy = 別の診断機が車両ゲートウェイを使用中です。
+explain_not_parked = 停車してから消去してください。
+explain_failed = 要求に失敗しました。
+explain_cleared = 消去完了：故障コードはありません。
+explain_code = 故障コード {1} 件：選択すると詳細を表示。
+explain_codes = 故障コード {1} 件：選択すると詳細を表示。
+explain_obd_code = OBD故障コード {1} 件：選択すると詳細を表示。
+explain_obd_codes = OBD故障コード {1} 件：選択すると詳細を表示。
+
+# A code's own page
+details_reading = 記録された詳細を読取中…
+seen_255 = {1} 回以上発生。
+seen_once = {1} 回発生。
+seen_times = {1} 回発生。
+seen_between = 初回 {1} km、最終 {2} km。
+seen_at = {1} km で発生。
+class_at_once = BMW：直ちに点検してください。
+class_next_stop = BMW：次の停車時に点検してください。
+class_next_service = BMW：次回整備時に点検してください。
+likely_cause = 考えられる原因：{1}
+obd_code = OBDコード {1}。
+code_type = 種類：{1}。
+network_signal = 別のユニットの信号が未受信、または無効です。
+network_fault_info = ネットワーク故障：別のユニットの信号が未受信、または無効です。
+network_follows = 他ユニットの故障やバッテリー電圧低下に伴うことがあります。
+search_signal = 信号の詳細：「BMW {1} {2}」で検索。
+search_meaning = 意味の詳細：「BMW {1} {2}」で検索。
+search_bmw_code = 未収録のBMWコード：「BMW {1} {2}」で検索。
+status_failing = 現在故障が発生しています。
+status_confirmed = 確定：ユニットに記憶されています。
+status_kept = 現在は発生していませんが、過去の故障が記憶されています。
+status_pending = 保留：検出されましたが、まだ確定していません。
+status_failed_this_drive = 今回の走行中に故障が発生しました。
+status_warning_light = 警告灯の点灯を要求しています。
+status_failed_since_clear = 前回の消去後に故障が発生しました。
+status_not_tested_since_clear = 前回の消去後、テストが完了していません。
+status_not_tested_this_drive = 今回の走行では、まだテストされていません。
+status_byte = 状態バイト {1}。
+search_maker_code = 未収録のメーカーコード：「BMW {1}」で検索。
+obd_stored = 記憶済み：ユニットが確定した故障です。
+obd_pending = 保留：一度検出されましたが、まだ確定していません。
+obd_permanent = 恒久：消去しても、修理完了をユニットが確認するまで残ります。
+obd_mil = 通常はエンジン警告灯が点灯します。
+
+# Beside a code in a list
+note_warning_light = 警告灯点灯
+note_warning_light_after = 、警告灯点灯
+note_failed_this_drive = 今回の走行で発生
+note_failed_this_drive_after = 、今回の走行で発生
+more_codes = ほか {1} 件
+maker_code = メーカー固有コード
+maker_code_row = メーカー固有コード
+likely = 推定原因：{1}
+
+# Clearing a unit's codes
+clear_question = 停車中のみ：{1}（{2}）の全コードを消去？
+clear_title = 故障コードを消去
+clear_yes = はい、消去する
+
+# The phone's page
+read_all = 全ユニットを読取
+phone_units = ユニットをタップしてコードを表示
+phone_all_units = 全ユニット
+phone_clear_them = 消去する
+phone_keep_them = 残す
+phone_codes = コードをタップして詳細を表示
+phone_legend = 現在発生中：故障あり。記憶済み：過去の故障。保留中：未確定。
+phone_clear_unit = {1} のコードを消去
+phone_state = 状態：{1}。
+phone_search = Google で検索：{1}
+phone_unit_codes = {1} の全コード
+
+# The car's screen
+no_diag = 診断機能を利用できません。NBT Manager を更新してください。
+read_again = 再読取
+clear_codes = コードを消去
+
+# The kind of fault a code's number tells
+kind_network = ネットワーク故障
+kind_unit = ユニット内部（コーディング、メモリー、電源）
+kind_air_intake = 吸気（スロットル、吸入空気量）
+kind_pedal = アクセルペダル
+kind_engine_computer = エンジン制御ユニット（内部、大気圧）
+kind_boost = 吸気・過給
+kind_cooling = 冷却（冷却水温）
+kind_temperature = 温度センサー（吸気、外気）
+kind_fuel = 燃料系統
+kind_mixture = 混合気制御
+kind_exhaust = 排気（酸素センサー、触媒）
+kind_valve_timing = バルブタイミング（VANOS、Valvetronic、カムシャフト）
+kind_ignition = 点火・失火
+kind_cylinder = 各気筒の噴射・点火
+kind_crankshaft = クランクシャフトセンサー
+kind_tank_venting = 燃料タンク通気
+kind_speed_signal = 車速信号
+kind_immobiliser = イモビライザー・コーディング
+kind_power_supply = イグニッション電源
+kind_engine_off_timer = エンジン停止タイマー
+kind_gear_sensors = ギヤ・クラッチセンサー
+kind_wheel_speed = 車輪速センサー
+kind_oil = エンジンオイル（圧力、量、温度）
+kind_thermostat = サーモスタット
+kind_idle = アイドリング回転数
+kind_engine_computer_temperature = エンジン制御ユニット温度

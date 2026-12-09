@@ -47,7 +47,7 @@ class FaultCataloguesTest(unittest.TestCase):
 
     def test_all_seven_shipped_catalogues_and_fonts(self):
         self.assertEqual({p.name for p in ASSETS.iterdir()}, {lang + ".sqlite.zst" for lang in LANGUAGES})
-        glyphs = json.loads((ROOT / "src/fonts/glyphs.json").read_text())["characters"]
+        glyphs = json.loads((ROOT / "src/fault_fonts/glyphs.json").read_text())["characters"]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "titles.sqlite"
             for lang in LANGUAGES:

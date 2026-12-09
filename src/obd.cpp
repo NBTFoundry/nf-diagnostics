@@ -34,7 +34,7 @@ bool parse_obd(uint8_t service, const uint8_t* answer, size_t size, uint8_t kind
 }
 
 void format_obd(uint16_t code, char out[6]) {
-  format_text(out, 6, "%c%04X", "PCBU"[code >> 14], static_cast<unsigned>(code & 0x3FFF));
+  snprintf(out, 6, "%c%04X", "PCBU"[code >> 14], static_cast<unsigned>(code & 0x3FFF));
 }
 
 uint8_t obd_service(ObdKind kind) {
@@ -42,11 +42,11 @@ uint8_t obd_service(ObdKind kind) {
 }
 
 void obd_kinds(uint8_t kinds, char* out, size_t size) {
-  format_text(out, size, "%s%s%s%s%s", kinds & kObdStored ? tr("stored") : "",
-              kinds & kObdStored && kinds & (kObdPending | kObdPermanent) ? ", " : "",
-              kinds & kObdPending ? tr("pending") : "",
-              kinds & kObdPending && kinds & kObdPermanent ? ", " : "",
-              kinds & kObdPermanent ? tr("permanent") : "");
+  putf(out, size, "%s%s%s%s%s", kinds & kObdStored ? tr(T_STATE_STORED) : "",
+       kinds & kObdStored && kinds & (kObdPending | kObdPermanent) ? ", " : "",
+       kinds & kObdPending ? tr(T_STATE_PENDING) : "",
+       kinds & kObdPending && kinds & kObdPermanent ? ", " : "",
+       kinds & kObdPermanent ? tr(T_STATE_PERMANENT) : "");
 }
 
 const ObdEntry* obd_lookup(uint16_t code) {

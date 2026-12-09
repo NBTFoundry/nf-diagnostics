@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnóstico
+
+# The control units' roles
+role_engine = motor
+role_second_engine = segundo motor
+role_gearbox = caja de cambios
+role_transfer_case = caja de transferencia
+role_stability = estabilidad
+role_airbags = airbags
+role_steering = dirección
+role_body = carrocería
+
+# A code's state
+state_active = activo
+state_stored = almacenado
+state_pending = pendiente
+state_permanent = permanente
+
+# A unit's state in a few words (lists)
+summary_not_read = sin leer
+summary_reading = leyendo...
+summary_clearing = borrando...
+summary_no_answer = sin respuesta
+summary_refused = rechazado ({1})
+summary_not_reached = inaccesible
+summary_no_gateway = sin pasarela
+summary_gateway_busy = pasarela ocupada
+summary_not_parked = detener para borrar
+summary_failed = fallido
+summary_obd_code = {1} código OBD
+summary_obd_codes = {1} códigos OBD
+summary_code = {1} código
+summary_codes = {1} códigos
+summary_cleared = borrados, sin códigos
+summary_no_codes = sin códigos
+
+# The car as a whole
+overall_reading = Leyendo el vehículo...
+overall_code_unit = {1} avería en {2} unidad.
+overall_code_units = {1} avería en {2} unidades.
+overall_codes_unit = {1} averías en {2} unidad.
+overall_codes_units = {1} averías en {2} unidades.
+no_fault_codes = Sin averías.
+overall_no_gateway = No se accede a la pasarela.
+overall_no_answer = Ninguna unidad ha respondido.
+not_read_yet = Aún sin leer.
+advice_ignition = La unidad del motor no responde: ¿está dado el contacto?
+advice_head_unit = Leído a través de la unidad multimedia.
+advice_gateway = Leído a través de la pasarela del vehículo.
+
+# A unit's state in a sentence
+explain_reading = Leyendo...
+explain_clearing = Borrando...
+explain_no_answer = Sin respuesta: equipo no instalado o contacto quitado.
+explain_refused = La unidad ha rechazado la solicitud (código {1}).
+explain_not_reached = Inaccesible desde la unidad multimedia: ¿contacto dado?
+explain_no_gateway = NBT Manager no ha accedido a ninguna pasarela.
+explain_gateway_busy = Otro equipo de diagnóstico ocupa la pasarela.
+explain_not_parked = Detenga el vehículo y después borre.
+explain_failed = La solicitud ha fallado.
+explain_cleared = Borrados: no quedan averías.
+explain_code = {1} avería: selecciónela para ver detalles.
+explain_codes = {1} averías: seleccione una para ver detalles.
+explain_obd_code = {1} avería OBD: selecciónela para ver detalles.
+explain_obd_codes = {1} averías OBD: seleccione una para ver detalles.
+
+# A code's own page
+details_reading = Leyendo los datos guardados...
+seen_255 = Detectado {1} veces o más.
+seen_once = Detectado {1} vez.
+seen_times = Detectado {1} veces.
+seen_between = Primera vez a {1} km, última a {2} km.
+seen_at = Detectado a {1} km.
+class_at_once = BMW: haga revisar de inmediato.
+class_next_stop = BMW: haga revisar en la próxima parada.
+class_next_service = BMW: haga revisar en el próximo mantenimiento.
+likely_cause = Causa probable: {1}
+obd_code = Código OBD {1}.
+code_type = Tipo: {1}.
+network_signal = Señal de otra unidad ausente o no válida.
+network_fault_info = Fallo de red: señal de otra unidad ausente o no válida.
+network_follows = Suele seguir a otra avería o a una batería baja.
+search_signal = Señal exacta: busque «BMW {1} {2}».
+search_meaning = Significado exacto: busque «BMW {1} {2}».
+search_bmw_code = Código BMW sin descripción: busque «BMW {1} {2}».
+status_failing = Fallo presente.
+status_confirmed = Confirmado: guardado en la unidad.
+status_kept = Fallo no presente, pero aún almacenado.
+status_pending = Pendiente: detectado, aún sin confirmar.
+status_failed_this_drive = Fallo ocurrido antes durante este trayecto.
+status_warning_light = Solicita encender un testigo.
+status_failed_since_clear = Fallo desde el último borrado.
+status_not_tested_since_clear = Prueba incompleta desde el último borrado.
+status_not_tested_this_drive = Aún no comprobado en este trayecto.
+status_byte = Byte de estado {1}.
+search_maker_code = Código del fabricante sin descripción: busque «BMW {1}».
+obd_stored = Almacenado: confirmado por la unidad.
+obd_pending = Pendiente: detectado una vez, aún sin confirmar.
+obd_permanent = Permanente: se mantiene hasta que la unidad confirma la reparación.
+obd_mil = Suele encender el testigo del motor.
+
+# Beside a code in a list
+note_warning_light = testigo encendido
+note_warning_light_after = , testigo encendido
+note_failed_this_drive = fallo en este trayecto
+note_failed_this_drive_after = , fallo en este trayecto
+more_codes = y {1} más
+maker_code = un código del fabricante
+maker_code_row = código del fabricante
+likely = Probable: {1}
+
+# Clearing a unit's codes
+clear_question = ¿Borrar todos los fallos de {1} ({2})? Solo con el vehículo parado.
+clear_title = Borrar averías
+clear_yes = Sí, borrar
+
+# The phone's page
+read_all = Leer todas las unidades
+phone_units = Toque una unidad para ver códigos
+phone_all_units = Todas las unidades
+phone_clear_them = Borrar
+phone_keep_them = Conservar
+phone_codes = Toque un código para ver detalles
+phone_legend = activo: presente. almacenado: anterior. pendiente: detectado, sin confirmar.
+phone_clear_unit = Borrar códigos {1}
+phone_state = Estado: {1}.
+phone_search = Buscar en Google: {1}
+phone_unit_codes = Todos los códigos {1}
+
+# The car's screen
+no_diag = Diagnóstico no disponible: actualice NBT Manager.
+read_again = Volver a leer
+clear_codes = Borrar códigos
+
+# The kind of fault a code's number tells
+kind_network = fallo de red
+kind_unit = unidad (codificación, memoria, alimentación)
+kind_air_intake = admisión (mariposa, masa de aire)
+kind_pedal = pedal del acelerador
+kind_engine_computer = unidad del motor (interno, presión ambiente)
+kind_boost = admisión y sobrealimentación
+kind_cooling = refrigeración (temperatura del refrigerante)
+kind_temperature = sensores de temperatura (admisión, exterior)
+kind_fuel = sistema de combustible
+kind_mixture = regulación de mezcla
+kind_exhaust = escape (sondas lambda, catalizador)
+kind_valve_timing = distribución (VANOS, Valvetronic, árboles de levas)
+kind_ignition = encendido y fallos de combustión
+kind_cylinder = inyección y encendido de un cilindro
+kind_crankshaft = sensor del cigüeñal
+kind_tank_venting = ventilación del depósito
+kind_speed_signal = señal de velocidad del vehículo
+kind_immobiliser = inmovilizador y codificación
+kind_power_supply = alimentación con contacto
+kind_engine_off_timer = temporizador de motor apagado
+kind_gear_sensors = sensores de marcha y embrague
+kind_wheel_speed = sensores de velocidad de rueda
+kind_oil = aceite del motor (presión, nivel, temperatura)
+kind_thermostat = termostato
+kind_idle = régimen de ralentí
+kind_engine_computer_temperature = temperatura de la unidad del motor

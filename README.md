@@ -14,7 +14,7 @@
 
 The fault codes of the car's main control units, read and cleared on the
 iDrive screen or in the NBT Manager phone app. The screen follows NBT
-Manager's look (BMW, MINI or Supra). Runs on the
+Manager's look (BMW, MINI or Supra), drawn by the SDK's UI kit. Runs on the
 [NBT App SDK](https://github.com/NBTFoundry/sdk), installed through
 [NBT Manager](https://github.com/NBTFoundry/manager), which sends every
 request to the car and refuses anything else.
@@ -26,7 +26,7 @@ of BMW AG.
 
 ## Touch screen
 
-Tap a row to open a unit or choose an action; drag up or down to move through a long list. Clearing codes takes a second tap on the confirmation screen. Swipe right to go back, and out of the application from the list. This package requires bridge 1.20 (NBT Manager 0.26.0 or later).
+Tap a row to open a unit or choose an action; drag up or down to move through a long list. Clearing codes takes a second tap, on the question. Swipe right to go back, and out of the application from the list. This package requires bridge 1.20 (NBT Manager 0.26.0 or later).
 
 ## What it reads
 
@@ -63,7 +63,7 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
   engine, gearbox and chassis units sleep then, while the body controller
   still answers. The screen says so when the engine computer is silent.
 - **Which way:** the car's gateway, or the head unit's own link when the
-  gateway is out of reach (nothing in the OBD port); the list's first line
+  gateway is out of reach (nothing in the OBD port); the list's second line
   names it.
 - **Clearing:** every code of one unit, after a second confirmation; NBT
   Manager allows it only while the car stands still.
@@ -87,9 +87,10 @@ page and a Google search for it.
 
 Coding agents: [AGENTS.md](AGENTS.md).
 
-Needs the NBT App SDK next to this repository (`../sdk`, or `NBT_SDK_DIR`),
-[LVGL](https://lvgl.io) (`git submodule update --init`), gcc, Python 3, and the X11, EGL and GLESv2 development files; Xvfb for the
-tests.
+Needs the NBT App SDK next to this repository (`../sdk`, or `NBT_SDK_DIR`)
+with its submodules (LVGL among them), this repository's submodules (`git
+submodule update --init`), gcc, Python 3, and the X11, EGL and GLESv2
+development files; Xvfb for the tests.
 
 ```sh
 make -j"$(nproc)" host test test-asan check-static-init   # host binary and tests
@@ -111,7 +112,7 @@ make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<versi
 
 `release/package.args` describes the package: the id, the capabilities and
 the settings. `release/sdk.ref` is the SDK commit CI and releases build
-against ([SDK 0.7.0](https://github.com/NBTFoundry/sdk/releases/tag/v0.7.0)). `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
+against. `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
 lags.
 
 ## Your own key
@@ -137,11 +138,11 @@ make APP_KEY=~/.nbt/diagnostics-key.pem package
 
 | Path | Contents |
 | --- | --- |
-| `src/main.cpp` | The bridge, the window, LVGL, the loop, the controls |
-| `src/screen.*` | The pages and their input: knob, BACK, touch |
-| `src/view.*`, `src/theme.*` | The screen in LVGL objects, in NBT Manager's look |
-| `src/display_gl.*`, `src/lv_conf.h` | LVGL's buffer in the SDK's window; LVGL's configuration |
+| `src/main.cpp` | The bridge, the window (the SDK's `nbt::ui::Window`), the loop |
+| `src/screen.*` | The pages (the SDK's UI kit) and what the controls do on them |
 | `src/scanner.*`, `src/units.*` | The requests, on their own thread; the units, codes and texts |
+| `text/`, `src/text.*`, `src/i18n.*` | The texts in seven languages (`text/`, `make text`) and how they are filled |
+| `src/fonts/`, `src/fault_fonts/`, `src/fault_fonts.*` | Fonts: the texts' Chinese and Japanese (`make text`), the fault titles' (`make title-fonts`) after the kit's |
 | `src/phone_page.*` | The page in the phone app |
 | `src/obd.*`, `src/generated/obd_text.cpp` | OBD codes: parsing, and their texts (written by `tools/make_obd_text.py` from an OBDex checkout; then `make notice`) |
 
@@ -179,18 +180,21 @@ Missing languages or individual translations fall back to English. A fault
 absent from both catalogues keeps its existing category and web search.
 The screen and phone interface, fault states, occurrence counts, mileage history,
 and clearing confirmations follow the same language. Generic OBD descriptions
-and likely causes currently retain their English source text.
+and likely causes keep their English source text.
 
 The databases remain compressed in `NBT_ASSETS_DIR`. Statically linked SQLite
 and Zstandard open the selected catalogue and English in memory, without
 writing an uncompressed database to disk. `make package-assets` stages only
 these seven languages; source databases retain the translation IDs.
-`make fault-assets` regenerates them; `tools/make_title_fonts.py` generates the
-Latin and CJK fallback glyphs from their complete character sets (Pillow,
-fontTools and Noto Sans CJK Regular 2.004).
+`make fault-assets` regenerates them; `make title-fonts` draws every character
+of their titles, at the size of the kit's line font, into `src/fault_fonts`
+(Pillow, fontTools and Noto Sans CJK Regular 2.004): fallbacks after the
+kit's fonts.
 
-The interface catalogues are `data/ui/<language>.json`, with English text as
-stable keys. `python3 tools/ui_text.py` validates printf arguments and generates
-the C++ table; `make test` checks all seven languages and font coverage.
-Regenerate title fonts after editing translations. `make vm-languages` checks
-that every language draws identical pixels on the desktop and QNX ARM.
+The interface texts are `text/<language>.txt`, in the SDK's format (one
+`key = text` per line, `{1}` and `{2}` filled at run time). `make text`
+generates `src/text.*` and the fonts of their Chinese and Japanese
+characters (the SDK's `tools/ui_text.py` and `tools/make_ui_fonts.py`);
+`make test` checks both. The status line NBT Manager shows is English ASCII,
+not a text of the catalog. `make vm-languages` checks that every language
+draws identical pixels on the desktop and QNX ARM.
