@@ -208,14 +208,7 @@ void Scanner::run(const Job& job) {
   UnitResult result;
   memset(&result, 0, sizeof(result));
   if (job.kind == kClear) {
-    const nbt::app::Diag::Status status = diag_.clear(unit.address, &result.nrc);
-    result.state = status != nbt::app::Diag::kOk ? state_of(status)
-                   : result.nrc                  ? UnitResult::kRefused
-                                                 : UnitResult::kReading;
-    result.cleared = status == nbt::app::Diag::kOk && !result.nrc;
-    result.most = diag_.last_via() == nbt::app::Diag::kViaMost;
-    nbt::app::log_info("%s: clear: %s (nrc %02X)", unit.name, result.cleared ? "done" : "not done",
-                       result.nrc);
+    clear_unit(job.unit, &result);
     if (!result.cleared) {
       // The read queued after it would hide why: drop it.
       pthread_mutex_lock(&mutex_);
@@ -257,6 +250,82 @@ void Scanner::run(const Job& job) {
                      static_cast<int>(result.state), static_cast<unsigned>(result.total), text,
                      result.most ? "MOST link" : "gateway");
   set(job.unit, result);
+}
+
+void Scanner::clear_unit(unsigned index, UnitResult* result) {
+  const Unit& unit = kUnits[index];
+  nbt::app::Diag::Status status = send_clear(unit, false, &result->nrc);
+  // Refused, or taken while the codes stay: once more as a workshop tester
+  // does, in the unit's extended session. A fault still there comes back
+  // either way; the read queued after this one shows it.
+  const long left = status == nbt::app::Diag::kOk && !result->nrc ? codes_left(unit) : 0;
+  if (status == nbt::app::Diag::kOk && (result->nrc || left > 0) && !quitting()) {
+    uint8_t nrc = 0;
+    const nbt::app::Diag::Status again = send_clear(unit, true, &nrc);
+    if (again == nbt::app::Diag::kOk && (!nrc || result->nrc)) {
+      status = again;
+      result->nrc = nrc;
+    }
+  }
+  result->state = status != nbt::app::Diag::kOk ? state_of(status)
+                  : result->nrc                 ? UnitResult::kRefused
+                                                : UnitResult::kReading;
+  result->cleared = status == nbt::app::Diag::kOk && !result->nrc;
+  result->most = diag_.last_via() == nbt::app::Diag::kViaMost;
+  nbt::app::log_info("%s: clear: %s (nrc %02X, %s)", unit.name,
+                     result->cleared ? "done" : "not done", result->nrc,
+                     result->most ? "MOST link" : "gateway");
+}
+
+nbt::app::Diag::Status Scanner::send_clear(const Unit& unit, bool extended, uint8_t* nrc) {
+  static const uint8_t kExtended[] = {0x10, 0x03}, kDefault[] = {0x10, 0x01};
+  static const uint8_t kClearAll[] = {0x14, 0xFF, 0xFF, 0xFF};
+  const struct {
+    const uint8_t* uds;
+    size_t size;
+    unsigned timeout_ms;
+  } steps[] = {{kExtended, 2, 2000}, {kClearAll, 4, 5000}, {kDefault, 2, 2000}};
+  *nrc = 0;
+  nbt::app::Diag::Status result = nbt::app::Diag::kOk;
+  for (size_t i = extended ? 0 : 1; i < (extended ? 3u : 2u); ++i) {
+    uint8_t answer[16];
+    size_t size = 0;
+    const nbt::app::Diag::Status status =
+        diag_.request(unit.address, steps[i].uds, steps[i].size, answer, sizeof(answer), &size,
+                      steps[i].timeout_ms);
+    char hex[3 * sizeof(answer) + 1] = "";
+    for (size_t b = 0; b < size && b < sizeof(answer); ++b) {
+      snprintf(hex + 3 * b, sizeof(hex) - 3 * b, "%02X ", answer[b]);
+    }
+    nbt::app::log_info("%s: clear: %02X %02X%s -> status %d, answer %s", unit.name,
+                       steps[i].uds[0], steps[i].uds[1], steps[i].size > 2 ? " .." : "",
+                       static_cast<int>(status), size ? hex : "none");
+    if (i == 2) break;  // back to the default session: its answer changes nothing
+    if (status != nbt::app::Diag::kOk) return status;
+    if (size >= 3 && answer[0] == 0x7F) {
+      *nrc = answer[2];
+      if (i == 0) return nbt::app::Diag::kOk;  // no extended session: no clear in it
+    } else if (!size || answer[0] != steps[i].uds[0] + 0x40) {
+      result = nbt::app::Diag::kMalformed;
+    }
+  }
+  return result;
+}
+
+long Scanner::codes_left(const Unit& unit) {
+  uint8_t answer[4 * 255 + 1];
+  size_t size = 0;
+  uint8_t nrc = 0;
+  if (diag_.codes(unit.address, kFaultMask, answer, sizeof(answer), &size, &nrc) !=
+          nbt::app::Diag::kOk ||
+      nrc) {
+    return -1;
+  }
+  for (size_t i = 0; i + 4 <= size && i < 4 * 8; i += 4) {
+    nbt::app::log_info("%s: after the clear: %02X%02X%02X status %02X", unit.name, answer[i],
+                       answer[i + 1], answer[i + 2], answer[i + 3]);
+  }
+  return static_cast<long>(size / 4);
 }
 
 void Scanner::read_obd(unsigned index, UnitResult* result) {

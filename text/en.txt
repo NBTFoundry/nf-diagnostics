@@ -61,6 +61,7 @@ explain_no_gateway = NBT Manager reached no gateway.
 explain_gateway_busy = Another tester holds the car's gateway.
 explain_not_parked = Stop the car, then clear.
 explain_failed = The request failed.
+explain_came_back = Cleared, but they came back at once: these faults are still there.
 explain_cleared = Cleared: no fault codes left.
 explain_code = {1} fault code: choose one for what it means.
 explain_codes = {1} fault codes: choose one for what it means.

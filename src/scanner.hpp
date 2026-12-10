@@ -59,6 +59,14 @@ class Scanner {
   /* The OBD codes of unit `index` into `result`: stored, pending, permanent. */
   void read_obd(unsigned index, UnitResult* result);
   void read_details(unsigned unit, uint32_t dtc);
+  /* Clears unit `index`'s codes into `result`: 14 FF FF FF, again in the
+   * unit's extended session when it refuses or keeps codes. */
+  void clear_unit(unsigned index, UnitResult* result);
+  /* 14 FF FF FF to `unit`, between 10 03 and 10 01 when `extended`; every
+   * answer logged as it came. kOk with *nrc 0 when the unit took it. */
+  nbt::app::Diag::Status send_clear(const Unit& unit, bool extended, uint8_t* nrc);
+  /* The faults `unit` still holds (logged with their status); -1 unread. */
+  long codes_left(const Unit& unit);
   /* 19 <report> <dtc> <record> into `answer` (logged); false without an answer. */
   bool ask_details(const Unit& unit, uint32_t dtc, uint8_t report, uint8_t record, uint8_t* answer,
                    size_t capacity, size_t* size);

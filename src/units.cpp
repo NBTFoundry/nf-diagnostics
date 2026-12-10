@@ -338,6 +338,8 @@ void explain(const UnitResult& result, char* out, size_t size) {
   const unsigned codes = unit_codes(result);
   if (!codes) {
     put(out, size, tr(result.cleared ? T_EXPLAIN_CLEARED : T_NO_FAULT_CODES));
+  } else if (result.cleared && result.total) {
+    put(out, size, tr(T_EXPLAIN_CAME_BACK));  // the clear went through; the faults remain
   } else {
     put_number(out, size,
                tr(result.total ? plural(codes, T_EXPLAIN_CODE, T_EXPLAIN_CODES)

@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager non ha raggiunto alcun gateway.
 explain_gateway_busy = Un altro tester occupa il gateway.
 explain_not_parked = Fermare il veicolo, poi cancellare.
 explain_failed = La richiesta non è riuscita.
+explain_came_back = Cancellati, ma subito ricomparsi: questi guasti sono ancora presenti.
 explain_cleared = Cancellati: nessun guasto residuo.
 explain_code = {1} codice guasto: selezionare per i dettagli.
 explain_codes = {1} codici guasto: selezionarne uno per i dettagli.

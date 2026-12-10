@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager がゲートウェイに接続できません�
 explain_gateway_busy = 別の診断機が車両ゲートウェイを使用中です。
 explain_not_parked = 停車してから消去してください。
 explain_failed = 要求に失敗しました。
+explain_came_back = 消去しましたが、すぐに再発しました。故障はまだ残っています。
 explain_cleared = 消去完了：故障コードはありません。
 explain_code = 故障コード {1} 件：選択すると詳細を表示。
 explain_codes = 故障コード {1} 件：選択すると詳細を表示。

@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager hat kein Gateway erreicht.
 explain_gateway_busy = Ein anderes Diagnosegerät belegt das Gateway.
 explain_not_parked = Fahrzeug anhalten, dann löschen.
 explain_failed = Die Anfrage ist fehlgeschlagen.
+explain_came_back = Gelöscht, aber sofort zurück: Diese Fehler bestehen noch.
 explain_cleared = Gelöscht: keine Fehlercodes mehr.
 explain_code = {1} Fehlercode: für Details auswählen.
 explain_codes = {1} Fehlercodes: einen für Details auswählen.

@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager no ha accedido a ninguna pasarela.
 explain_gateway_busy = Otro equipo de diagnóstico ocupa la pasarela.
 explain_not_parked = Detenga el vehículo y después borre.
 explain_failed = La solicitud ha fallado.
+explain_came_back = Borrados, pero volvieron al instante: estas averías siguen ahí.
 explain_cleared = Borrados: no quedan averías.
 explain_code = {1} avería: selecciónela para ver detalles.
 explain_codes = {1} averías: seleccione una para ver detalles.

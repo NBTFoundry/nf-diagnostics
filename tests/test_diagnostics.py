@@ -183,6 +183,7 @@ class FakeDiagnostics(threading.Thread):
         # answered: every unit is then not reached (car, 1 Dec).
         self.link_busy = 0.0
         self.busy_until = 0.0
+        self.stuck = set()  # units whose faults are still there: back at once after a clear
 
     # A fault's two snapshots in BMW's layout: mileage 45,120 then 46,816 km,
     # time, OBD code P0301 (with a failure type byte), fault class 2, then an
@@ -223,10 +224,14 @@ class FakeDiagnostics(threading.Thread):
             elif ecu in self.codes and uds == b"\x14\xff\xff\xff":
                 status = 4 if self.moving else 0
                 if not self.moving:
-                    self.codes[ecu] = []
-                    for service in (0x03, 0x07):  # permanent codes stay
-                        self.obd.get(ecu, {}).pop(service, None)
+                    if ecu not in self.stuck:
+                        self.codes[ecu] = []
+                        for service in (0x03, 0x07):  # permanent codes stay
+                            self.obd.get(ecu, {}).pop(service, None)
                     answer = b"\x54"
+            elif ecu in self.codes and len(uds) == 2 and uds[0] == 0x10 and uds[1] in (0x01, 0x03):
+                status = 4 if self.moving else 0
+                answer = b"" if self.moving else bytes([0x50, uds[1], 0x00, 0x32, 0x01, 0xF4])
             elif len(uds) == 1 and uds[0] in (0x03, 0x07, 0x0A) and self.obd_refused:
                 status = 2
             elif len(uds) == 1 and uds[0] in self.obd.get(ecu, {}):
@@ -604,6 +609,35 @@ class FaultCodesTest(unittest.TestCase):
         self.wait_row("D35A20 pending, network fault")
         clears = [uds for ecu, uds in self.car.asked if uds[:1] == b"\x14"]
         self.assertEqual(len(clears), 2)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_fault_still_there_comes_back_after_a_clear(self):
+        env = {
+            "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
+            "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
+            "NBT_BRIDGE_CAPS": "show,controller,diag,companion",
+            "NBT_DIAG_FD": "10", "NBT_COMPANION_FD": "11", "NBT_COMPANION_EVENTS": str(self.events),
+            "NBT_LANGUAGE": "en",
+        }
+        self.car.stuck.add(0x29)
+        app = App(env, fixed={10: self.diag_app.fileno(), 11: self.page_fd})
+        self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
+        app.wait(r"diagnostics on, phone page on")
+        self.tap("read")
+        self.wait_row("DSC (stability): D35A20 pending")
+        self.tap("units", "u4")
+        self.tap("clear4")
+        self.wait_page("Clear every fault code of DSC (stability)?")
+        self.tap("yes")
+        # Taken, codes still there: once more in the extended session, then
+        # the read says the faults came back.
+        self.wait_page("Cleared, but they came back at once: these faults are still there.")
+        asked = [uds.hex() for ecu, uds in self.car.asked if ecu == 0x29]
+        start = asked.index("14ffffff")
+        self.assertEqual(asked[start:start + 6],
+                         ["14ffffff", "19020d", "1003", "14ffffff", "1001", "19020d"])
+        app.wait(r"DSC: after the clear: D35A20 status 24")
+        app.wait(r"DSC: clear: 14 FF .. -> status 0, answer 54")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_closing_does_not_hang_on_a_silent_diag_channel(self):

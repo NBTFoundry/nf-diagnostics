@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager 无法连接任何网关。
 explain_gateway_busy = 另一诊断设备正在占用车辆网关。
 explain_not_parked = 请先停车，再清除。
 explain_failed = 请求失败。
+explain_came_back = 已清除，但立即重新出现：这些故障仍然存在。
 explain_cleared = 已清除：无剩余故障码。
 explain_code = {1} 个故障码：选择以查看详情。
 explain_codes = {1} 个故障码：选择以查看详情。

@@ -59,6 +59,7 @@ explain_no_gateway = NBT Manager n'a trouvé aucune passerelle.
 explain_gateway_busy = Un autre outil de diagnostic utilise la passerelle.
 explain_not_parked = Arrêtez le véhicule, puis effacez.
 explain_failed = La demande a échoué.
+explain_came_back = Effacés, mais revenus aussitôt : ces défauts sont toujours là.
 explain_cleared = Effacé : aucun défaut restant.
 explain_code = {1} défaut : sélectionnez-le pour le détail.
 explain_codes = {1} défauts : sélectionnez-en un pour le détail.
