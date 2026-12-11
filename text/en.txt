@@ -120,6 +120,10 @@ clear_yes = Yes, clear them
 
 # The phone's page
 read_all = Read all units
+read_chosen = Read {1} of {2} units
+units_to_read = Units to read
+units_to_read_info = Read all reads the units turned on. One always stays on.
+phone_turn_unit = Tap a unit to turn it on or off
 phone_units = Tap a unit for its codes
 phone_all_units = All units
 phone_clear_them = Clear them

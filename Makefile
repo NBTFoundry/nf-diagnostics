@@ -52,8 +52,8 @@ endif
 # --- Our sources: the screens, the texts (text/, generated), the fonts of
 # their Chinese and Japanese characters and of the fault titles (generated,
 # C). The UI kit, its fonts and LVGL come from the SDK (NBT_SDK_UI_*). ---
-APP_SRC := src/main.cpp src/i18n.cpp src/text.cpp src/units.cpp src/scanner.cpp src/phone_page.cpp \
-	src/screen.cpp src/fault_fonts.cpp src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
+APP_SRC := src/main.cpp src/i18n.cpp src/text.cpp src/units.cpp src/choice.cpp src/scanner.cpp \
+	src/phone_page.cpp src/screen.cpp src/fault_fonts.cpp src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
 FONT_SRC := $(sort $(wildcard src/fonts/*.c) $(wildcard src/fault_fonts/*.c))
 APP_INC := -I$(BUILD_DIR)/sqlite -Ithird_party/zstd/lib $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
@@ -130,15 +130,27 @@ $(BUILD_DIR)/shutdown-test: $(call objs,host,$(SHUTDOWN_SRC)) $(RUNTIME_HOST) $(
 $(BUILD_DIR)/shutdown-test-asan: $(call objs,asan,$(SHUTDOWN_SRC)) $(RUNTIME_ASAN) $(NBT_SDK_UI_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(SHUTDOWN_WRAP) $(NBT_SDK_HOST_LDLIBS) -o $@
 
-test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe $(BUILD_DIR)/shutdown-test
+# The units Read all reads (src/choice.cpp): turning them on and off, its file.
+CHOICE_SRC := tests/choice_test.cpp src/choice.cpp src/units.cpp src/i18n.cpp src/text.cpp \
+	src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
+$(BUILD_DIR)/choice-test: $(call objs,host,$(CHOICE_SRC)) $(RUNTIME_HOST) $(NBT_SDK_UI_HOST_LIBS)
+	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
+
+$(BUILD_DIR)/choice-test-asan: $(call objs,asan,$(CHOICE_SRC)) $(RUNTIME_ASAN) $(NBT_SDK_UI_ASAN_LIBS)
+	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
+
+test: host $(BUILD_DIR)/fault-probe $(BUILD_DIR)/ui-probe $(BUILD_DIR)/shutdown-test $(BUILD_DIR)/choice-test
 	$(UI_TEXT) --check
 	$(UI_FONTS) --check
 	timeout 10s $(BUILD_DIR)/shutdown-test
+	$(BUILD_DIR)/choice-test
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
 		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
 
-test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan $(BUILD_DIR)/shutdown-test-asan
+test-asan: $(ASAN_APP) $(BUILD_DIR)/fault-probe-asan $(BUILD_DIR)/ui-probe-asan $(BUILD_DIR)/shutdown-test-asan \
+		$(BUILD_DIR)/choice-test-asan
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 10s $(BUILD_DIR)/shutdown-test-asan
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(BUILD_DIR)/choice-test-asan
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch -k FaultCodes -k FaultCatalogues -k Ui
 

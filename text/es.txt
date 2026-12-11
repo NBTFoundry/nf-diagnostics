@@ -118,6 +118,10 @@ clear_yes = Sí, borrar
 
 # The phone's page
 read_all = Leer todas las unidades
+read_chosen = Leer {1} de {2} unidades
+units_to_read = Unidades a leer
+units_to_read_info = «Leer todas las unidades» solo lee las activadas; una queda siempre activada.
+phone_turn_unit = Toque una unidad para activarla o no
 phone_units = Toque una unidad para ver códigos
 phone_all_units = Todas las unidades
 phone_clear_them = Borrar

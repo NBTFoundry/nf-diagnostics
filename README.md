@@ -65,6 +65,10 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 - **Which way:** the car's gateway, or the head unit's own link when the
   gateway is out of reach (nothing in the OBD port); the list's second line
   names it.
+- **Units to read:** the last row of the list turns units on or off for
+  Read all (every unit until changed; one always stays on). A unit turned
+  off is still read when opened on its own. The choice is kept for the next
+  start.
 - **Clearing:** every code of one unit, after a second confirmation; NBT
   Manager allows it only while the car stands still.
 - **Permissions shown before install:** engine data, phone screen; can clear
@@ -81,7 +85,8 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 
 **Phone:** NBT Manager app › Car › Diagnostics › Phone page: Read all
 units; tap a unit for its codes and Clear (asked twice); tap a code for its
-page and a Google search for it.
+page and a Google search for it; Units to read: tap a unit to turn it on or
+off for Read all.
 
 ## Build
 

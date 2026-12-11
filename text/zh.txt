@@ -118,6 +118,10 @@ clear_yes = 是，清除
 
 # The phone's page
 read_all = 读取所有单元
+read_chosen = 读取 {1}/{2} 个单元
+units_to_read = 要读取的单元
+units_to_read_info = “读取所有单元”只读取已开启的单元，至少保留一个。
+phone_turn_unit = 点击单元以开启或关闭
 phone_units = 点击单元查看故障码
 phone_all_units = 所有单元
 phone_clear_them = 清除

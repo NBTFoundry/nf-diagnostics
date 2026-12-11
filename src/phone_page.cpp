@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "phone_page.hpp"
+
+#include "choice.hpp"
 #include "i18n.hpp"
 
 #include <stdio.h>
@@ -7,6 +9,7 @@
 #include <string.h>
 
 #include "nbt/app/log.hpp"
+#include "nbt/ui/kit_text.hpp"
 
 namespace diagnostics {
 
@@ -29,13 +32,14 @@ uint32_t key_of(const char* key) {
 
 }  // namespace
 
-PhonePage::PhonePage() : unit_(-1), confirm_(-1), code_(0), first_(0) {}
+PhonePage::PhonePage() : unit_(-1), confirm_(-1), code_(0), first_(0), choosing_(false) {}
 
 bool PhonePage::init() {
   return page_.init();
 }
 
-void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& details, bool busy) {
+void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& details, bool busy,
+                     unsigned chosen) {
   if (!page_.available()) return;
   page_.begin();
   int row = -1;
@@ -47,24 +51,33 @@ void PhonePage::show(const UnitResult results[kUnitCount], const CodeDetails& de
     }
     if (row < 0) code_ = 0;
   }
-  if (row >= 0) {
+  if (choosing_) {
+    choice_view(chosen);
+  } else if (row >= 0) {
     code_view(results[unit_], row, details);
   } else if (unit_ >= 0) {
     unit_view(results[unit_]);
   } else {
-    overview(results, busy);
+    overview(results, busy, chosen);
   }
   (void)page_.publish();
 }
 
-void PhonePage::overview(const UnitResult results[kUnitCount], bool busy) {
+void PhonePage::overview(const UnitResult results[kUnitCount], bool busy, unsigned chosen) {
   char line[NBT_COMPANION_TEXT_MAX + 1];
   overall(results, busy, line, sizeof(line));
   page_.title(tr(T_TITLE));
   page_.text(line);
   advice(results, line, sizeof(line));
   if (line[0]) page_.text(line);
-  page_.button("read", tr(T_READ_ALL));
+  // Read all, or "Read 6 of 8 units" once some are turned off.
+  const unsigned on = chosen_count(chosen);
+  if (on < kUnitCount) {
+    put_numbers(line, sizeof(line), tr(T_READ_CHOSEN), on, kUnitCount);
+    page_.button("read", line);
+  } else {
+    page_.button("read", tr(T_READ_ALL));
+  }
   // A row a unit: tapped, its codes.
   for (unsigned i = 0; i < kUnitCount; ++i) {
     snprintf(keys_[i], sizeof(keys_[i]), "u%u", i);
@@ -73,6 +86,23 @@ void PhonePage::overview(const UnitResult results[kUnitCount], bool busy) {
     rows_[i].text = texts_[i];
   }
   page_.list("units", tr(T_PHONE_UNITS), kUnitCount, 0, rows_, kUnitCount);
+  page_.button("choose", tr(T_UNITS_TO_READ));
+}
+
+void PhonePage::choice_view(unsigned chosen) {
+  page_.title(tr(T_UNITS_TO_READ));
+  page_.text(tr(T_UNITS_TO_READ_INFO));
+  // A row a unit, on or off: tapped, turned the other way.
+  for (unsigned i = 0; i < kUnitCount; ++i) {
+    const bool on = (chosen >> i) & 1u;
+    snprintf(keys_[i], sizeof(keys_[i]), "u%u", i);
+    putf(texts_[i], sizeof(texts_[i]), "%s (%s): %s", kUnits[i].name, tr(kUnits[i].role),
+         nbt::ui::kit::word(on ? nbt::ui::kit::K_ON : nbt::ui::kit::K_OFF));
+    rows_[i].key = keys_[i];
+    rows_[i].text = texts_[i];
+  }
+  page_.list("pick", tr(T_PHONE_TURN_UNIT), kUnitCount, 0, rows_, kUnitCount);
+  page_.button("back", tr(T_PHONE_ALL_UNITS));
 }
 
 void PhonePage::unit_view(const UnitResult& result) {
@@ -146,7 +176,15 @@ PhonePage::Action PhonePage::next(unsigned* unit, uint32_t* dtc) {
     nbt::app::log_info("phone: %s %s", event.id, event.value);
     unsigned first = 0;
     if (!strcmp(event.id, "read")) return kReadAll;
-    if (!strcmp(event.id, "units") && unit_of(event.value, "u") >= 0) {
+    if (!strcmp(event.id, "choose")) {
+      choosing_ = true;
+      unit_ = confirm_ = -1;
+      code_ = 0;
+    } else if (!strcmp(event.id, "pick") && choosing_ && unit_of(event.value, "u") >= 0) {
+      *unit = static_cast<unsigned>(unit_of(event.value, "u"));
+      return kToggle;
+    } else if (!strcmp(event.id, "units") && unit_of(event.value, "u") >= 0) {
+      choosing_ = false;
       unit_ = unit_of(event.value, "u");
       confirm_ = -1;
       code_ = 0;
@@ -164,6 +202,7 @@ PhonePage::Action PhonePage::next(unsigned* unit, uint32_t* dtc) {
         }
       }
     } else if (!strcmp(event.id, "back")) {
+      choosing_ = false;
       unit_ = confirm_ = -1;
       code_ = 0;
     } else if (!strcmp(event.id, "unit")) {

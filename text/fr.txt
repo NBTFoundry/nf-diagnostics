@@ -118,6 +118,10 @@ clear_yes = Oui, effacer
 
 # The phone's page
 read_all = Lire tous les calculateurs
+read_chosen = Lire {1} calculateurs sur {2}
+units_to_read = Calculateurs à lire
+units_to_read_info = « Lire tous les calculateurs » ne lit que ceux activés ; un reste toujours activé.
+phone_turn_unit = Touchez un calculateur pour l'activer ou non
 phone_units = Touchez un calculateur pour ses défauts
 phone_all_units = Tous les calculateurs
 phone_clear_them = Effacer

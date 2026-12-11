@@ -418,6 +418,81 @@ class FaultCodesTest(unittest.TestCase):
         self.assertEqual(obd, [(0x12, "03"), (0x12, "07"), (0x12, "0a")] * 2 + [(0x18, "03")])
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
+    def test_units_to_read_on_the_screen(self):
+        mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.addCleanup(mine.close)
+        self.addCleanup(theirs.close)
+        app = self.launch("show,controller,diag", {"controller": theirs.fileno(), 10: self.diag_app.fileno()})
+        app.wait(r"units to read: 8 of 8 \(on: DME DME2 EGS VTG DSC ACSM EPS BDC; off: none\)")
+        mine.send(controller_state(1))  # keys count once all were seen up
+        # Past the units to Units to read (at most 8 rows a turn).
+        mine.send(controller_state(2, rotation=5))
+        mine.send(controller_state(3, rotation=9))
+        mine.send(controller_state(4, PUSH, 9))  # its page, on DME
+        mine.send(controller_state(5, 0, 9))
+        mine.send(controller_state(6, 0, 10))  # to DME2
+        mine.send(controller_state(7, PUSH, 10))  # turned off
+        app.wait(r"units to read: 7 of 8 \(on: DME EGS VTG DSC ACSM EPS BDC; off: DME2\)")
+        self.assertEqual((self.tmp / "units").read_text(), "NBTUNITS1\noff=13\n")
+        mine.send(controller_state(8, 0, 10))
+        mine.send(controller_state(9, BACK, 10))
+        mine.send(controller_state(10, 0, 10))  # a tap: back to the list, on Units to read
+        mine.send(controller_state(11, 0, 5))  # up to Read 7 of 8 units
+        mine.send(controller_state(12, 0, 1))
+        mine.send(controller_state(13, PUSH, 1))
+        app.wait(r"BDC: read: state 3, 0 codes")
+        time.sleep(0.3)
+        read = [ecu for ecu, uds in self.car.asked if uds[:1] == b"\x19"]
+        self.assertEqual(sorted(read), sorted([0x12, 0x18, 0x19, 0x29, 0x01, 0x30, 0x40]))
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_units_to_read_from_the_phone_are_kept(self):
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"diagnostics on, phone page on")
+        self.wait_page("button\tread\tRead all units\n")
+        self.tap("choose")
+        self.wait_page("title\tUnits to read\n")
+        self.assertIn("text\tRead all reads the units turned on. One always stays on.\n", self.page())
+        self.assertIn("list\tpick\tTap a unit to turn it on or off\t8\t0\tu0\tDME (engine): on\t", self.page())
+        self.tap("pick", "u1")
+        self.wait_row("DME2 (second engine): off")
+        self.tap("pick", "u3")
+        self.wait_row("VTG (transfer case): off")
+        app.wait(r"units to read: 6 of 8 \(on: DME EGS DSC ACSM EPS BDC; off: DME2 VTG\)")
+        self.assertEqual((self.tmp / "units").read_text(), "NBTUNITS1\noff=13,19\n")
+        self.tap("back")
+        self.wait_page("button\tread\tRead 6 of 8 units\n")
+        self.tap("read")
+        self.wait_row("DME (engine): 120308 active, 2A2A00 stored, P0301 OBD, P1234 OBD, P0420 OBD")
+        app.wait(r"BDC: read: state 3")
+        time.sleep(0.3)
+        self.assertEqual({ecu for ecu, _ in self.car.asked} - {0x63}, {0x12, 0x18, 0x29, 0x01, 0x30, 0x40})
+        # Left out, a unit is not read: its row says so, and nothing breaks.
+        self.assertTrue(self.has_row("DME2 (second engine): not read"), self.page())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+        # Kept for the next start; the last unit on stays on.
+        (self.tmp / "units").write_text("NBTUNITS1\noff=13,18,19,29,01,30,40,7f\n")
+        self.sequence, self.lines = 0, []
+        self.events.write_text("")
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"units to read: 1 of 8 \(on: DME; off: DME2 EGS VTG DSC ACSM EPS BDC\)")
+        self.wait_page("button\tread\tRead 1 of 8 units\n")
+        self.tap("choose")
+        self.tap("pick", "u0")
+        app.wait(r"units to read: DME stays on \(the last one\)")
+        self.wait_row("DME (engine): on")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+        # A file it cannot read: every unit, as before the choice.
+        (self.tmp / "units").write_text("not a choice\n")
+        self.sequence, self.lines = 0, []
+        self.events.write_text("")
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd})
+        app.wait(r"units to read: 8 of 8")
+        self.wait_page("button\tread\tRead all units\n")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
     def test_a_code_opens_on_its_own_page(self):
         mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         self.addCleanup(mine.close)

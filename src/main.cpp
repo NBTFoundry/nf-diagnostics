@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "choice.hpp"
 #include "fault_fonts.hpp"
 #include "fault_text.hpp"
 #include "i18n.hpp"
@@ -32,15 +33,42 @@ void apply_settings(const nbt::app::Lifecycle& lifecycle) {
   nbt::app::log_set_debug(!strcmp(lifecycle.settings().get("debug_log", "off"), "on"));
 }
 
+/* "on: DME, EGS...; off: DME2, VTG" for the log. */
+void log_choice(const char* what, unsigned chosen) {
+  char on[64] = "", off[64] = "";
+  for (unsigned i = 0; i < diagnostics::kUnitCount; ++i) {
+    char* list = (chosen >> i) & 1u ? on : off;
+    const size_t n = strlen(list);
+    snprintf(list + n, sizeof(on) - n, "%s%s", n ? " " : "", diagnostics::kUnits[i].name);
+  }
+  nbt::app::log_info("units to read%s: %u of %u (on: %s; off: %s)", what,
+                     diagnostics::chosen_count(chosen),
+                     static_cast<unsigned>(diagnostics::kUnitCount), on, off[0] ? off : "none");
+}
+
+/* Turns `unit` on or off for Read all and keeps the choice in the
+ * application's folder. */
+void toggle(unsigned* chosen, unsigned unit, const char* dir) {
+  const unsigned next = diagnostics::toggle_unit(*chosen, unit);
+  if (next == *chosen) {
+    nbt::app::log_info("units to read: %s stays on (the last one)", diagnostics::kUnits[unit].name);
+    return;
+  }
+  *chosen = next;
+  log_choice(diagnostics::save_choice(dir, next) ? "" : " (not saved)", next);
+}
+
 /* A health check draws each page once, off screen, so the check covers
  * them; their digests go to the log (make vm-test: the car's must be equal). */
 void draw_all(nbt::ui::Window& window, const UnitResult* results,
               const diagnostics::CodeDetails* details, uint64_t now) {
-  const char* const names[] = {"list", "unit", "question"};
+  const char* const names[] = {"list", "unit", "question", "choice"};
+  const unsigned chosen = diagnostics::kAllUnits;
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-    Screen screen(results, details);
-    if (i >= 1) screen.open_unit(0);
+    Screen screen(results, details, &chosen);
+    if (i == 1 || i == 2) screen.open_unit(0);
     if (i == 2) screen.ask();
+    if (i == 3) screen.open_choice();
     nbt::ui::Page page;
     screen.fill(page, 0, true, false);
     window.show(page, now);
@@ -71,9 +99,13 @@ int main(int argc, char** argv) {
   const bool user = window.has_window();
   diagnostics::Scanner scanner;
   diagnostics::PhonePage phone;
+  // The units Read all reads, as the driver chose them last (every unit at first).
+  unsigned chosen = diagnostics::kAllUnits;
   if (user) {
     nbt::app::log_info("diagnostics %s, phone page %s", scanner.start() ? "on" : "not granted",
                        phone.init() ? "on" : "off");
+    chosen = diagnostics::load_choice(lifecycle.data_dir());
+    log_choice("", chosen);
   }
 
   UnitResult results[diagnostics::kUnitCount];
@@ -86,7 +118,7 @@ int main(int argc, char** argv) {
   if (!lifecycle.send_ready()) return 1;
   nbt::app::log_stage("running");
 
-  Screen screen(results, &details);
+  Screen screen(results, &details, &chosen);
   nbt::ui::Page page;
   const bool available = !user || scanner.available();
   while (!lifecycle.stopping()) {
@@ -104,7 +136,8 @@ int main(int argc, char** argv) {
       }
       unsigned unit = 0;
       const Screen::Request request = screen.act(page, action, &unit);
-      if (request == Screen::kReadAll) scanner.read_all();
+      if (request == Screen::kReadAll) scanner.read_all(chosen);
+      if (request == Screen::kToggle) toggle(&chosen, unit, lifecycle.data_dir());
       if (request == Screen::kRead) scanner.read(unit);
       if (request == Screen::kClear) scanner.clear(unit);
       if (request == Screen::kDetails) {
@@ -128,7 +161,10 @@ int main(int argc, char** argv) {
     uint32_t dtc = 0;
     switch (phone.next(&unit, &dtc)) {
       case diagnostics::PhonePage::kReadAll:
-        scanner.read_all();
+        scanner.read_all(chosen);
+        break;
+      case diagnostics::PhonePage::kToggle:
+        toggle(&chosen, unit, lifecycle.data_dir());
         break;
       case diagnostics::PhonePage::kClear:
         scanner.clear(unit);
@@ -142,7 +178,7 @@ int main(int argc, char** argv) {
     version = scanner.snapshot(results, &details);
     screen.settle();
     const bool busy = scanner.busy();
-    phone.show(results, details, busy);  // written only when it changed
+    phone.show(results, details, busy, chosen);  // written only when it changed
 
     char status[25];
     diagnostics::status_line(results, busy, status, sizeof(status));  // ASCII, at most 24

@@ -129,8 +129,10 @@ void Scanner::push(Kind kind, unsigned unit, bool after_clear, uint32_t dtc) {
   pthread_mutex_unlock(&mutex_);
 }
 
-void Scanner::read_all() {
-  for (unsigned i = 0; i < kUnitCount; ++i) push(kRead, i);
+void Scanner::read_all(unsigned chosen) {
+  for (unsigned i = 0; i < kUnitCount; ++i) {
+    if (chosen & (1u << i)) push(kRead, i);
+  }
 }
 
 void Scanner::read(unsigned unit) {

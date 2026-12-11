@@ -118,6 +118,10 @@ clear_yes = はい、消去する
 
 # The phone's page
 read_all = 全ユニットを読取
+read_chosen = {2} 台中 {1} 台のユニットを読取
+units_to_read = 読み取るユニット
+units_to_read_info = 「全ユニットを読取」はオンのユニットだけを読取。1 台は常にオン。
+phone_turn_unit = ユニットをタップしてオン／オフ
 phone_units = ユニットをタップしてコードを表示
 phone_all_units = 全ユニット
 phone_clear_them = 消去する

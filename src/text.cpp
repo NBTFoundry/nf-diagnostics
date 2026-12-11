@@ -6,7 +6,7 @@
 namespace diagnostics {
 namespace {
 
-const char* const kRows[140 * 7] = {
+const char* const kRows[144 * 7] = {
     "Diagnostics", "Diagnostic", "Diagnose", "Diagnostica", "Diagn\303\263stico", "\350\257\212\346\226\255", "\350\250\272\346\226\255",  // title
     "engine", "moteur", "Motor", "motore", "motor", "\345\217\221\345\212\250\346\234\272", "\343\202\250\343\203\263\343\202\270\343\203\263",  // role_engine
     "second engine", "second moteur", "zweiter Motor", "secondo motore", "segundo motor", "\347\254\254\344\272\214\345\217\221\345\212\250\346\234\272", "\347\254\2542\343\202\250\343\203\263\343\202\270\343\203\263",  // role_second_engine
@@ -108,6 +108,10 @@ const char* const kRows[140 * 7] = {
     "Clear fault codes", "Effacer les d\303\251fauts", "Fehlercodes l\303\266schen", "Cancella guasti", "Borrar aver\303\255as", "\346\270\205\351\231\244\346\225\205\351\232\234\347\240\201", "\346\225\205\351\232\234\343\202\263\343\203\274\343\203\211\343\202\222\346\266\210\345\216\273",  // clear_title
     "Yes, clear them", "Oui, effacer", "Ja, l\303\266schen", "S\303\254, cancella", "S\303\255, borrar", "\346\230\257\357\274\214\346\270\205\351\231\244", "\343\201\257\343\201\204\343\200\201\346\266\210\345\216\273\343\201\231\343\202\213",  // clear_yes
     "Read all units", "Lire tous les calculateurs", "Alle Steuerger\303\244te lesen", "Leggi tutte le centraline", "Leer todas las unidades", "\350\257\273\345\217\226\346\211\200\346\234\211\345\215\225\345\205\203", "\345\205\250\343\203\246\343\203\213\343\203\203\343\203\210\343\202\222\350\252\255\345\217\226",  // read_all
+    "Read {1} of {2} units", "Lire {1} calculateurs sur {2}", "{1} von {2} Steuerger\303\244ten lesen", "Leggi {1} centraline su {2}", "Leer {1} de {2} unidades", "\350\257\273\345\217\226 {1}/{2} \344\270\252\345\215\225\345\205\203", "{2} \345\217\260\344\270\255 {1} \345\217\260\343\201\256\343\203\246\343\203\213\343\203\203\343\203\210\343\202\222\350\252\255\345\217\226",  // read_chosen
+    "Units to read", "Calculateurs \303\240 lire", "Zu lesende Steuerger\303\244te", "Centraline da leggere", "Unidades a leer", "\350\246\201\350\257\273\345\217\226\347\232\204\345\215\225\345\205\203", "\350\252\255\343\201\277\345\217\226\343\202\213\343\203\246\343\203\213\343\203\203\343\203\210",  // units_to_read
+    "Read all reads the units turned on. One always stays on.", "\302\253 Lire tous les calculateurs \302\273 ne lit que ceux activ\303\251s ; un reste toujours activ\303\251.", "\342\200\236Alle Steuerger\303\244te lesen\342\200\234 liest nur die eingeschalteten; eines bleibt immer an.", "\302\253Leggi tutte le centraline\302\273 legge solo quelle attive; una resta sempre attiva.", "\302\253Leer todas las unidades\302\273 solo lee las activadas; una queda siempre activada.", "\342\200\234\350\257\273\345\217\226\346\211\200\346\234\211\345\215\225\345\205\203\342\200\235\345\217\252\350\257\273\345\217\226\345\267\262\345\274\200\345\220\257\347\232\204\345\215\225\345\205\203\357\274\214\350\207\263\345\260\221\344\277\235\347\225\231\344\270\200\344\270\252\343\200\202", "\343\200\214\345\205\250\343\203\246\343\203\213\343\203\203\343\203\210\343\202\222\350\252\255\345\217\226\343\200\215\343\201\257\343\202\252\343\203\263\343\201\256\343\203\246\343\203\213\343\203\203\343\203\210\343\201\240\343\201\221\343\202\222\350\252\255\345\217\226\343\200\2021 \345\217\260\343\201\257\345\270\270\343\201\253\343\202\252\343\203\263\343\200\202",  // units_to_read_info
+    "Tap a unit to turn it on or off", "Touchez un calculateur pour l'activer ou non", "Steuerger\303\244t antippen: an oder aus", "Tocca una centralina per attivarla o no", "Toque una unidad para activarla o no", "\347\202\271\345\207\273\345\215\225\345\205\203\344\273\245\345\274\200\345\220\257\346\210\226\345\205\263\351\227\255", "\343\203\246\343\203\213\343\203\203\343\203\210\343\202\222\343\202\277\343\203\203\343\203\227\343\201\227\343\201\246\343\202\252\343\203\263\357\274\217\343\202\252\343\203\225",  // phone_turn_unit
     "Tap a unit for its codes", "Touchez un calculateur pour ses d\303\251fauts", "Steuerger\303\244t f\303\274r Fehlercodes antippen", "Tocca una centralina per i codici", "Toque una unidad para ver c\303\263digos", "\347\202\271\345\207\273\345\215\225\345\205\203\346\237\245\347\234\213\346\225\205\351\232\234\347\240\201", "\343\203\246\343\203\213\343\203\203\343\203\210\343\202\222\343\202\277\343\203\203\343\203\227\343\201\227\343\201\246\343\202\263\343\203\274\343\203\211\343\202\222\350\241\250\347\244\272",  // phone_units
     "All units", "Tous les calculateurs", "Alle Steuerger\303\244te", "Tutte le centraline", "Todas las unidades", "\346\211\200\346\234\211\345\215\225\345\205\203", "\345\205\250\343\203\246\343\203\213\343\203\203\343\203\210",  // phone_all_units
     "Clear them", "Effacer", "L\303\266schen", "Cancella", "Borrar", "\346\270\205\351\231\244", "\346\266\210\345\216\273\343\201\231\343\202\213",  // phone_clear_them
@@ -151,6 +155,6 @@ const char* const kRows[140 * 7] = {
 
 }  // namespace
 
-const ::nbt::ui::Catalog kTexts = {kRows, 140u};
+const ::nbt::ui::Catalog kTexts = {kRows, 144u};
 
 }  // namespace diagnostics

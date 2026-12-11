@@ -118,6 +118,10 @@ clear_yes = Ja, löschen
 
 # The phone's page
 read_all = Alle Steuergeräte lesen
+read_chosen = {1} von {2} Steuergeräten lesen
+units_to_read = Zu lesende Steuergeräte
+units_to_read_info = „Alle Steuergeräte lesen“ liest nur die eingeschalteten; eines bleibt immer an.
+phone_turn_unit = Steuergerät antippen: an oder aus
 phone_units = Steuergerät für Fehlercodes antippen
 phone_all_units = Alle Steuergeräte
 phone_clear_them = Löschen

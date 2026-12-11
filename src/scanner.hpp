@@ -26,7 +26,8 @@ class Scanner {
   bool stop(unsigned wait_ms = 0);
   bool available() const { return running_; }
 
-  void read_all();
+  /* Reads the units `chosen` turns on (a bit each, bit i for kUnits[i]). */
+  void read_all(unsigned chosen);
   void read(unsigned unit);
   /* Clears every code of `unit`, then reads it again. */
   void clear(unsigned unit);

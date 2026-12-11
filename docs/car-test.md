@@ -22,12 +22,13 @@ do the codes match what the car has?
 
 | # | Do | Look for |
 | --- | --- | --- |
-| B1 | Start **diagnostics** | NBT Manager's look; "Not read yet.", "Read all units", then 8 rows (DME, DME2, EGS, VTG, DSC, ACSM, EPS, BDC), each "not read" |
+| B1 | Start **diagnostics** | NBT Manager's look; "Not read yet.", "Read all units", then 8 rows (DME, DME2, EGS, VTG, DSC, ACSM, EPS, BDC), each "not read", then "Units to read" |
 | B2 | Push **Read all units**; wait up to a minute. **Take a photo** | Each row: "reading...", then "N codes", "no codes", "no answer" or "not reached". Expected silent: DME2 (except V8/V12), VTG (except xDrive). The first line names the way ("Read through the head unit." or "the car's gateway."). "The engine computer does not answer: is the ignition on?": switch it on and read again. A row saying "no gateway" or "gateway busy": note which |
 | B3 | Turn to a unit with codes, push | Its codes: six hex digits, then active (red), stored or pending (amber). **Take a photo**. If you know the car's codes (a workshop report, another reader), do they match? |
 | B4 | **Read again** | The same list |
 | B5 | BACK | Back on the list, on that unit |
 | B5b | A tap on a row, a drag up and down, a swipe to the right on a unit's page | The row opens, the focus moves, the list comes back |
+| B5c | **Units to read**: turn DME2 off, BACK, push **Read 7 of 8 units**; close and start again | DME2 "off", then left "not read"; after the start still "Read 7 of 8 units". Turn DME2 on again |
 | B6 | App Manager (MENU) | The row's status: "N fault codes" (or "No fault codes") |
 
 ## C. On the phone

@@ -118,6 +118,10 @@ clear_yes = Sì, cancella
 
 # The phone's page
 read_all = Leggi tutte le centraline
+read_chosen = Leggi {1} centraline su {2}
+units_to_read = Centraline da leggere
+units_to_read_info = «Leggi tutte le centraline» legge solo quelle attive; una resta sempre attiva.
+phone_turn_unit = Tocca una centralina per attivarla o no
 phone_units = Tocca una centralina per i codici
 phone_all_units = Tutte le centraline
 phone_clear_them = Cancella

@@ -37,11 +37,12 @@ class UiTextTest(unittest.TestCase):
         self.assertEqual(unused, [])
 
     def test_the_phone_texts_fit_its_lines(self):
-        """A phone page's text takes 120 bytes: the legend and the question
-        with each unit's role."""
+        """A phone page's text takes 120 bytes: the legend, what Units to read
+        says and the question with each unit's role."""
         for language in LANGUAGES:
             texts = catalog(language)
-            self.assertLessEqual(len(texts["phone_legend"].encode()), 120, language)
+            for key in ("phone_legend", "units_to_read_info"):
+                self.assertLessEqual(len(texts[key].encode()), 120, (language, key))
             for role in ROLES:
                 question = fill(texts["clear_question"], "DME2", texts["role_" + role])
                 self.assertLessEqual(len(question.encode()), 120, (language, role))

@@ -3,6 +3,7 @@
 
 #include <string.h>
 
+#include "choice.hpp"
 #include "i18n.hpp"
 #include "nbt/app/log.hpp"
 #include "nbt/ui/kit_text.hpp"
@@ -19,9 +20,10 @@ const int32_t kDetailX = 96;
 
 }  // namespace
 
-Screen::Screen(const UnitResult* results, const CodeDetails* details)
+Screen::Screen(const UnitResult* results, const CodeDetails* details, const unsigned* chosen)
     : results_(results),
       details_(details),
+      chosen_(chosen),
       page_(kList),
       unit_(0),
       code_(0),
@@ -31,8 +33,9 @@ Screen::Screen(const UnitResult* results, const CodeDetails* details)
       version_(0),
       made_page_(-1),
       made_unit_(-1),
-      made_code_(-1) {
-  focus_[kList] = focus_[kUnit] = focus_[kCode] = 0;
+      made_code_(-1),
+      made_chosen_(0) {
+  focus_[kList] = focus_[kUnit] = focus_[kCode] = focus_[kChoice] = 0;
   code_page_.lines = 0;
   title_[0] = status_[0] = line_[0][0] = line_[1][0] = 0;
 }
@@ -48,6 +51,11 @@ void Screen::open_unit(unsigned unit) {
   show(kUnit, 0);
 }
 
+void Screen::open_choice() {
+  asking_ = false;
+  show(kChoice, 0);
+}
+
 void Screen::ask() {
   asking_ = true;
   question_ = nbt::ui::Dialog();  // "No" first: the answer that changes nothing
@@ -59,22 +67,41 @@ void Screen::settle() {
 }
 
 void Screen::rows(uint64_t version) {
+  const unsigned chosen = *chosen_;
   if (version == version_ && made_page_ == page_ && made_unit_ == static_cast<int>(unit_) &&
-      made_code_ == code_) {
+      made_code_ == code_ && made_chosen_ == chosen) {
     return;
   }
   version_ = version;
   made_page_ = page_;
   made_unit_ = static_cast<int>(unit_);
   made_code_ = code_;
+  made_chosen_ = chosen;
   items_.clear();
   char text[512], value[64];
   if (page_ == kList) {
-    items_.add(tr(T_READ_ALL), nbt::ui::kItemAction);
+    // Read all, or "Read 6 of 8 units" once some are turned off.
+    const unsigned on = chosen_count(chosen);
+    if (on < kUnitCount) {
+      put_numbers(text, sizeof(text), tr(T_READ_CHOSEN), on, kUnitCount);
+      items_.add(text, nbt::ui::kItemAction);
+    } else {
+      items_.add(tr(T_READ_ALL), nbt::ui::kItemAction);
+    }
     for (unsigned i = 0; i < kUnitCount; ++i) {
       summary(results_[i], value, sizeof(value));
       const bool codes = results_[i].state == UnitResult::kRead && results_[i].total;
       items_.add(kUnits[i].name, nbt::ui::kItemEntry, value, codes ? nbt::ui::kItemWarn : 0);
+      items_.set_detail(items_.count() - 1, tr(kUnits[i].role));
+    }
+    items_.add(tr(T_UNITS_TO_READ));
+    return;
+  }
+  if (page_ == kChoice) {
+    for (unsigned i = 0; i < kUnitCount; ++i) {
+      const bool on = (chosen >> i) & 1u;
+      items_.add(kUnits[i].name, nbt::ui::kItemEntry,
+                 nbt::ui::kit::word(on ? nbt::ui::kit::K_ON : nbt::ui::kit::K_OFF));
       items_.set_detail(items_.count() - 1, tr(kUnits[i].role));
     }
     return;
@@ -152,6 +179,9 @@ void Screen::fill(nbt::ui::Page& page, uint64_t version, bool available, bool bu
     page.add_line(line_[0]);
     advice(results_, line_[1], sizeof(line_[1]));
     if (line_[1][0] && !busy) page.add_line(line_[1]);
+  } else if (page_ == kChoice) {
+    page.title = tr(T_UNITS_TO_READ);
+    page.add_line(tr(T_UNITS_TO_READ_INFO));
   } else if (page_ == kUnit) {
     const Unit& u = kUnits[unit_];
     putf(title_, sizeof(title_), "%s - %s", u.name, tr(u.role));
@@ -213,6 +243,8 @@ Screen::Request Screen::act(const nbt::ui::Page& page, const Action& action, uns
       if (page_ == kList) return kClose;
       if (page_ == kCode) {
         show(kUnit, static_cast<size_t>(2 + code_));
+      } else if (page_ == kChoice) {
+        show(kList, 1 + kUnitCount);  // on Units to read
       } else {
         show(kList, 1 + unit_);
       }
@@ -226,6 +258,10 @@ Screen::Request Screen::act(const nbt::ui::Page& page, const Action& action, uns
   switch (page_) {
     case kList:
       if (index == 0) return kReadAll;
+      if (index > kUnitCount) {  // Units to read
+        open_choice();
+        return kNothing;
+      }
       unit_ = static_cast<unsigned>(index - 1);
       *unit = unit_;
       show(kUnit, 0);
@@ -248,6 +284,10 @@ Screen::Request Screen::act(const nbt::ui::Page& page, const Action& action, uns
       // What the unit keeps of its own code: asked, and logged.
       return kind == kCodeRow ? kDetails : kNothing;
     }
+    case kChoice:
+      if (index >= kUnitCount) return kNothing;
+      *unit = static_cast<unsigned>(index);
+      return kToggle;
     case kCode:
       break;
   }
