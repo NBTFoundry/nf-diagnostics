@@ -13,7 +13,7 @@ namespace {
 
 const char kMagic[] = "NBTUNITS1\n";
 const char kOff[] = "off=";
-// The file is small: the magic and eight addresses.
+// The file is small: the magic and nine addresses.
 enum { kFileMax = 256 };
 
 int hex_digit(char c) {

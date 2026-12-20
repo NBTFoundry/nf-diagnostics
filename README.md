@@ -40,6 +40,7 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 | ACSM | 0x01 | airbags |
 | EPS | 0x30 | steering |
 | BDC | 0x40 | body (FEM or BDC) |
+| HKFM | 0x0D | tailgate (cars with a power tailgate) |
 
 - **Codes:** six hex digits, as BMW's tools print them, with their state
   (active, stored, pending) and the catalogue's title for them. Choose one

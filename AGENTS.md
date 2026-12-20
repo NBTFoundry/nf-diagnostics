@@ -2,7 +2,7 @@
 # For coding agents
 
 Diagnostics, an application for NBT Manager on the NBT App SDK: the fault
-codes of eight control units through NBT Manager's diagnostics, on the
+codes of nine control units through NBT Manager's diagnostics, on the
 screen and the phone page. Native form only (README, "The form"). Check out,
 next to this repository:
 

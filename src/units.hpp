@@ -19,7 +19,7 @@ struct Unit {
   TextId role;
   bool obd;
 };
-enum { kUnitCount = 8, kCodesMax = 48, kObdMax = 16 };
+enum { kUnitCount = 9, kCodesMax = 48, kObdMax = 16 };
 extern const Unit kUnits[kUnitCount];
 
 /* One fault code: its three bytes and its UDS status byte. */

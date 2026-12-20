@@ -10,6 +10,7 @@ role_stability = 車両安定制御
 role_airbags = エアバッグ
 role_steering = ステアリング
 role_body = ボディ
+role_tailgate = テールゲート
 
 # A code's state
 state_active = 現在発生中

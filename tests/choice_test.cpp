@@ -49,7 +49,7 @@ bool write_file(const char* path, const char* text) {
 
 int main(int argc, char** argv) {
   // Every unit by default.
-  CHECK(kAllUnits == 0xFF);
+  CHECK(kAllUnits == 0x1FF);
   CHECK(chosen_count(kAllUnits) == kUnitCount);
   CHECK(chosen_count(0) == 0);
 
@@ -60,7 +60,8 @@ int main(int argc, char** argv) {
   CHECK(toggle_unit(kAllUnits, kUnitCount) == kAllUnits);
   CHECK(toggle_unit(1u << 3, 3) == 1u << 3);
   CHECK(toggle_unit((1u << 3) | (1u << 5), 3) == 1u << 5);
-  CHECK(toggle_unit(0x1FF, 8) == kAllUnits);  // bits past the units are dropped
+  CHECK(toggle_unit(0x3FF, 9) == kAllUnits);  // bits past the units are dropped
+  CHECK(toggle_unit(kAllUnits, 8) == (kAllUnits & ~bit(0x0D)));  // the tailgate, the last
 
   // The file: the addresses turned off, in the units' order.
   char text[128];
@@ -69,6 +70,11 @@ int main(int argc, char** argv) {
   chosen = kAllUnits & ~(bit(0x13) | bit(0x19) | bit(0x01));
   CHECK(format_choice(chosen, text, sizeof(text)) > 0);
   CHECK(!strcmp(text, "NBTUNITS1\noff=13,19,01\n"));
+  CHECK(format_choice(kAllUnits & ~bit(0x0D), text, sizeof(text)) > 0);
+  CHECK(!strcmp(text, "NBTUNITS1\noff=0d\n"));
+  CHECK(parsed(text) == (kAllUnits & ~bit(0x0D)));
+  chosen = kAllUnits & ~(bit(0x13) | bit(0x19) | bit(0x01));
+  CHECK(format_choice(chosen, text, sizeof(text)) > 0);
   CHECK(parsed(text) == chosen);
   CHECK(format_choice(chosen, text, 10) == 0);  // too small
   CHECK(format_choice(0, text, sizeof(text)) > 0 && parsed(text) == kAllUnits);
@@ -81,7 +87,11 @@ int main(int argc, char** argv) {
   CHECK(parsed("NBTUNITS1\noff=40\n") == (kAllUnits & ~bit(0x40)));
   CHECK(parsed("NBTUNITS1\noff=7,1A,40\n") == (kAllUnits & ~bit(0x40)));      // addresses not read
   CHECK(parsed("NBTUNITS1\nlater=1\noff=12\n") == (kAllUnits & ~bit(0x12)));  // lines ignored
-  CHECK(parsed("NBTUNITS1\noff=12,13,18,19,29,01,30,40\n") == kAllUnits);     // none on: all
+  CHECK(parsed("NBTUNITS1\noff=12,13,18,19,29,01,30,40,0d\n") == kAllUnits);  // none on: all
+  CHECK(parsed("NBTUNITS1\noff=d\n") == (kAllUnits & ~bit(0x0D)));            // one digit
+  // A file of 0.12 and older, every unit it read off but the engine: the
+  // tailgate, added since, starts on.
+  CHECK(parsed("NBTUNITS1\noff=13,18,19,29,01,30,40\n") == (bit(0x12) | bit(0x0D)));
   CHECK(parsed("NBTUNITS1\noff=12") == kAllUnits);                            // cut short
   CHECK(parsed("NBTUNITS1\noff=12,\n") == kAllUnits);                         // malformed
   CHECK(parsed("NBTUNITS1\noff=x\n") == kAllUnits);

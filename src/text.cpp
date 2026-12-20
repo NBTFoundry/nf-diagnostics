@@ -6,7 +6,7 @@
 namespace diagnostics {
 namespace {
 
-const char* const kRows[144 * 7] = {
+const char* const kRows[145 * 7] = {
     "Diagnostics", "Diagnostic", "Diagnose", "Diagnostica", "Diagn\303\263stico", "\350\257\212\346\226\255", "\350\250\272\346\226\255",  // title
     "engine", "moteur", "Motor", "motore", "motor", "\345\217\221\345\212\250\346\234\272", "\343\202\250\343\203\263\343\202\270\343\203\263",  // role_engine
     "second engine", "second moteur", "zweiter Motor", "secondo motore", "segundo motor", "\347\254\254\344\272\214\345\217\221\345\212\250\346\234\272", "\347\254\2542\343\202\250\343\203\263\343\202\270\343\203\263",  // role_second_engine
@@ -16,6 +16,7 @@ const char* const kRows[144 * 7] = {
     "airbags", "airbags", "Airbags", "airbag", "airbags", "\345\256\211\345\205\250\346\260\224\345\233\212", "\343\202\250\343\202\242\343\203\220\343\203\203\343\202\260",  // role_airbags
     "steering", "direction", "Lenkung", "sterzo", "direcci\303\263n", "\350\275\254\345\220\221", "\343\202\271\343\203\206\343\202\242\343\203\252\343\203\263\343\202\260",  // role_steering
     "body", "carrosserie", "Karosserie", "carrozzeria", "carrocer\303\255a", "\350\275\246\350\272\253", "\343\203\234\343\203\207\343\202\243",  // role_body
+    "tailgate", "hayon", "Heckklappe", "portellone", "port\303\263n trasero", "\345\260\276\351\227\250", "\343\203\206\343\203\274\343\203\253\343\202\262\343\203\274\343\203\210",  // role_tailgate
     "active", "actif", "aktiv", "attivo", "activo", "\345\275\223\345\211\215\346\225\205\351\232\234", "\347\217\276\345\234\250\347\231\272\347\224\237\344\270\255",  // state_active
     "stored", "m\303\251moris\303\251", "gespeichert", "memorizzato", "almacenado", "\345\267\262\345\255\230\345\202\250", "\350\250\230\346\206\266\346\270\210\343\201\277",  // state_stored
     "pending", "en attente", "ausstehend", "in attesa", "pendiente", "\345\276\205\347\241\256\350\256\244", "\344\277\235\347\225\231\344\270\255",  // state_pending
@@ -155,6 +156,6 @@ const char* const kRows[144 * 7] = {
 
 }  // namespace
 
-const ::nbt::ui::Catalog kTexts = {kRows, 144u};
+const ::nbt::ui::Catalog kTexts = {kRows, 145u};
 
 }  // namespace diagnostics

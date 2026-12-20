@@ -10,6 +10,7 @@ role_stability = stabilità
 role_airbags = airbag
 role_steering = sterzo
 role_body = carrozzeria
+role_tailgate = portellone
 
 # A code's state
 state_active = attivo

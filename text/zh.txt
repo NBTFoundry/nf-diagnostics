@@ -10,6 +10,7 @@ role_stability = 稳定控制
 role_airbags = 安全气囊
 role_steering = 转向
 role_body = 车身
+role_tailgate = 尾门
 
 # A code's state
 state_active = 当前故障

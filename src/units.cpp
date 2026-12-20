@@ -10,12 +10,14 @@
 namespace diagnostics {
 
 /* Their usual addresses on F-series cars, behind the gateway; a car without
- * one gives no answer there. */
+ * one gives no answer there. HKFM, the tailgate module, is 0x0D on F and
+ * G-series cars alike, in each of its generations (HKFM to HKFM3). */
 const Unit kUnits[kUnitCount] = {
     {0x12, "DME", T_ROLE_ENGINE, true},     {0x13, "DME2", T_ROLE_SECOND_ENGINE, true},
     {0x18, "EGS", T_ROLE_GEARBOX, true},    {0x19, "VTG", T_ROLE_TRANSFER_CASE, false},
     {0x29, "DSC", T_ROLE_STABILITY, false}, {0x01, "ACSM", T_ROLE_AIRBAGS, false},
     {0x30, "EPS", T_ROLE_STEERING, false},  {0x40, "BDC", T_ROLE_BODY, false},
+    {0x0D, "HKFM", T_ROLE_TAILGATE, false},
 };
 
 namespace {
