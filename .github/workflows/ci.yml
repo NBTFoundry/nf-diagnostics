@@ -88,9 +88,6 @@ jobs:
       # Native only: diagnostics need their own process (README, "The form").
       - if: matrix.cpu == 'arm'
         run: make -C app -j"$(nproc)" native native-check
-      # The SDK's x86 library assembles OpenH264's decoder with NASM.
-      - if: matrix.cpu == 'x86'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
       - if: matrix.cpu == 'x86'
         run: make -C app -j"$(nproc)" native native-check QNX_CPU=x86 BUILD_DIR=build/x86
       # legal/NOTICE.txt is current (it carries the toolchain's notices).

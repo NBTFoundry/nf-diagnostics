@@ -55,8 +55,6 @@ jobs:
       assets: build/fault-assets
       build: make -j"$(nproc)" native native-check package-assets
       payload: build/nbt-diagnostics-native
-      # The SDK's x86 library assembles OpenH264's decoder with NASM.
       build-x86: >-
-        { command -v nasm >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm; }; }
-        && make -j"$(nproc)" native native-check QNX_CPU=x86 BUILD_DIR=build/x86
+        make -j"$(nproc)" native native-check QNX_CPU=x86 BUILD_DIR=build/x86
       payload-x86: build/x86/nbt-diagnostics-native
