@@ -19,7 +19,8 @@ Manager's look (BMW, MINI or Supra), drawn by the SDK's UI kit. Runs on the
 [NBT Manager](https://github.com/NBTFoundry/manager), which sends every
 request to the car and refuses anything else.
 
-**Supported head units:** BMW NBT Evo (iDrive 6).
+**Supported head units:** BMW NBT Evo (iDrive 6), and the original NBT (its own
+package, `diagnostics-<version>-x86.nbt`; [below](#the-original-nbt)).
 
 Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
@@ -89,6 +90,15 @@ units; tap a unit for its codes and Clear (asked twice); tap a code for its
 page and a Google search for it; Units to read: tap a unit to turn it on or
 off for Read all.
 
+## The original NBT
+
+The same application, built for that unit's Intel CPU; the pages are drawn by
+the CPU (its graphics have no shader compiler). NBT Manager sends the requests
+the same way as on NBT Evo: through the car's gateway, or the head unit's MOST
+diagnosis tunnel. Whether the gateway answers that head unit is not known yet:
+when nothing answers, the units say "no gateway" (or "not reached" through
+the tunnel), as on an NBT Evo car where NBT Manager reaches no gateway.
+
 ## Build
 
 Coding agents: [AGENTS.md](AGENTS.md).
@@ -115,6 +125,9 @@ make -j"$(nproc)" native native-check                 # build/nbt-diagnostics-na
 make vm-test                                          # its health check in the SDK's VM
 make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<version>.nbt
 ```
+
+The original NBT: add `QNX_CPU=x86 BUILD_DIR=build/x86` to these
+(`build/x86/diagnostics-<version>-x86.nbt`; NASM for the SDK's x86 library).
 
 `release/package.args` describes the package: the id, the capabilities and
 the settings. `release/sdk.ref` is the SDK commit CI and releases build
@@ -165,7 +178,8 @@ the head-unit builds on every push and pull request. A `vX.Y.Z` tag runs
 `.github/workflows/release.yml`: NBT Manager's application release workflow
 builds the payload, signs it with the apps key after a maintainer approves
 the run (the `release` environment, secret `APPS_SIGNING_KEY`) and publishes
-`diagnostics-X.Y.Z.nbt`, sequence `X*1000000 + Y*1000 + Z`.
+`diagnostics-X.Y.Z.nbt` and `diagnostics-X.Y.Z-x86.nbt` (the original NBT, the
+same sources), sequence `X*1000000 + Y*1000 + Z`.
 
 ## License
 
@@ -203,4 +217,5 @@ generates `src/text.*` and the fonts of their Chinese and Japanese
 characters (the SDK's `tools/ui_text.py` and `tools/make_ui_fonts.py`);
 `make test` checks both. The status line NBT Manager shows is English ASCII,
 not a text of the catalog. `make vm-languages` checks that every language
-draws identical pixels on the desktop and QNX ARM.
+draws identical pixels on the desktop and QNX (ARM, and x86 with
+`QNX_CPU=x86 BUILD_DIR=build/x86`).

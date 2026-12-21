@@ -26,6 +26,8 @@ APP = Path(os.environ.get("NBT_DIAGNOSTICS_APP", ROOT / "build/nbt-diagnostics-h
 MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 FORM = os.environ.get("NBT_APP_FORM", "native")  # the Makefile's FORM
+# NBT Manager's package verifier (make -C ../manager build/nbt-verify).
+VERIFY = Path(os.environ.get("NBT_VERIFY", MGR_DIR / "build" / "nbt-verify"))
 
 PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
@@ -765,9 +767,9 @@ class FaultCodesTest(unittest.TestCase):
 class PackageTest(unittest.TestCase):
     def test_the_package_declares_its_bridge_and_settings(self):
         """The native form, signed with a throw-away key: bridge 1.20, the
-        diagnostics policy and the phone page."""
-        verify = MGR_DIR / "build" / "nbt-verify"
-        if not (MGR_DIR / "tools/package.py").exists() or not verify.exists():
+        diagnostics policy and the phone page, for NBT Evo and, from the same
+        package.args, for the original NBT."""
+        if not (MGR_DIR / "tools/package.py").exists() or not VERIFY.exists():
             self.skipTest("the manager's tools/package.py or build/nbt-verify is missing")
         if not shutil.which("openssl"):
             self.skipTest("openssl is missing")
@@ -777,34 +779,47 @@ class PackageTest(unittest.TestCase):
             subprocess.run(["openssl", "genrsa", "-out", key, "3072"], check=True, capture_output=True)
             subprocess.run(["openssl", "rsa", "-in", key, "-pubout", "-out", public], check=True,
                            capture_output=True)
-            # A stand-in for the payload: an ARM ELF header; with the runner it
-            # carries the SDK's NBT ABI note, as the packer wants with `runner`.
-            elf = bytearray(52)
-            elf[:7] = b"\x7fELF\x01\x01\x01"
-            if FORM == "native":
-                elf[16:20] = b"\x02\x00\x28\x00"
-                binary, payload = tmp / "stand-in", bytes(elf)
-            else:
-                note = struct.pack("<III", 4, 12, 1) + b"NBT\0" + struct.pack("<III", 1, 1, 1)
-                struct.pack_into("<HHI", elf, 16, 3, 40, 1)
-                struct.pack_into("<I", elf, 28, 52)
-                struct.pack_into("<HHH", elf, 40, 52, 32, 1)
-                phdr = struct.pack("<IIIIIIII", 4, 84, 0, 0, len(note), len(note), 4, 4)
-                binary, payload = tmp / "stand-in.so", bytes(elf) + phdr + note
-            binary.write_bytes(payload)
-            subprocess.run(["make", "-s", "-C", str(ROOT), "package", f"FORM={FORM}", f"BUILD_DIR={tmp}",
-                            f"PACKAGE_INPUT={binary}", f"APP_KEY={key}", f"NBT_MGR_DIR={MGR_DIR}",
-                            f"NBT_SDK_DIR={SDK_DIR}", "APP_VERSION=0.1.0", "APP_SEQ=1000"],
-                           check=True, capture_output=True)
-            out = subprocess.run([str(verify), str(tmp / "diagnostics-0.1.0.nbt"), str(public), "diagnostics",
-                                  "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
-            self.assertIn("app=diagnostics\n", out)
-            self.assertIn("bridge=1.20\n", out)
-            self.assertIn("bridge-uses=show,controller\n", out)
-            self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
-            self.assertIn("bridge-diag=01:codes+clear,0d:codes+clear,12:codes+clear,13:codes+clear,"
-                          "18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,"
-                          "63:read\n", out)
+            usage = subprocess.run([str(VERIFY)], capture_output=True, text=True).stderr
+            for cpu in ("armle-v7", "x86"):
+                with self.subTest(cpu=cpu):
+                    if cpu == "x86" and "--platform" not in usage:
+                        self.skipTest(f"{VERIFY} predates --platform: build it again")
+                    self.check_package(tmp, key, public, cpu)
+
+    def check_package(self, tmp, key, public, cpu):
+        x86 = cpu == "x86"
+        machine = 3 if x86 else 40  # EM_386, EM_ARM
+        # A stand-in for the payload: an ELF header of the unit's CPU; with the
+        # runner it carries the SDK's NBT ABI note, as the packer wants with `runner`.
+        elf = bytearray(52)
+        elf[:7] = b"\x7fELF\x01\x01\x01"
+        if FORM == "native":
+            struct.pack_into("<HH", elf, 16, 2, machine)
+            binary, payload = tmp / f"stand-in-{cpu}", bytes(elf)
+        else:
+            note = struct.pack("<III", 4, 12, 1) + b"NBT\0" + struct.pack("<III", 1, 1, 1)
+            struct.pack_into("<HHI", elf, 16, 3, machine, 1)
+            struct.pack_into("<I", elf, 28, 52)
+            struct.pack_into("<HHH", elf, 40, 52, 32, 1)
+            phdr = struct.pack("<IIIIIIII", 4, 84, 0, 0, len(note), len(note), 4, 4)
+            binary, payload = tmp / f"stand-in-{cpu}.so", bytes(elf) + phdr + note
+        binary.write_bytes(payload)
+        subprocess.run(["make", "-s", "-C", str(ROOT), "package", f"FORM={FORM}", f"BUILD_DIR={tmp}",
+                        f"QNX_CPU={cpu}", f"PACKAGE_INPUT={binary}", f"APP_KEY={key}",
+                        f"NBT_MGR_DIR={MGR_DIR}", f"NBT_SDK_DIR={SDK_DIR}", "APP_VERSION=0.1.0",
+                        "APP_SEQ=1000"],
+                       check=True, capture_output=True)
+        package = tmp / ("diagnostics-0.1.0-x86.nbt" if x86 else "diagnostics-0.1.0.nbt")
+        out = subprocess.run([str(VERIFY), *(["--platform", "qnx6.5-x86"] if x86 else []), str(package),
+                              str(public), "diagnostics", "nbt_6.5_armv7"],
+                             check=True, capture_output=True, text=True).stdout
+        self.assertIn("app=diagnostics\n", out)
+        self.assertIn("bridge=1.20\n", out)
+        self.assertIn("bridge-uses=show,controller\n", out)
+        self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
+        self.assertIn("bridge-diag=01:codes+clear,0d:codes+clear,12:codes+clear,13:codes+clear,"
+                      "18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,"
+                      "63:read\n", out)
 
 
 class NoticeTest(unittest.TestCase):

@@ -17,6 +17,8 @@
 #                     the runner; native-check: its imports exist on the car
 #   vm-test           FORM's payload in the SDK's VM
 #   package           FORM's signed package (APP_KEY; APP_VERSION, APP_SEQ)
+# QNX_CPU=x86 BUILD_DIR=build/x86 builds them for the original NBT (the same
+# sources; its package is diagnostics-<version>-x86.nbt, platform qnx6.5-x86).
 #   fault-assets      the fault title assets (data/fault_text/assets, git LFS)
 #   format, clean
 SHELL := /bin/bash
@@ -253,8 +255,8 @@ endif
 # cleanly. ---
 ifeq ($(FORM),native)
 VM_DIR := $(BUILD_DIR)/vm
-# The car's pages must be the desktop's, every byte (the SDK's NEON LVGL
-# there): tools/first_frame.py runs the desktop build's health check for
+# The car's pages must be the desktop's, every byte (the SDK's NEON LVGL on
+# NBT Evo, its portable path on the original NBT): tools/first_frame.py runs the desktop build's health check for
 # their digests.
 vm-test: $(NATIVE_APP) $(HOST_APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
 	@mkdir -p $(VM_DIR)
@@ -289,10 +291,11 @@ vm-languages: $(NATIVE_APP) $(HOST_APP)
 fault-assets:
 	$(PYTHON) tools/make_fault_assets.py
 
-# --- The signed package: release/package.args describes it. ---
+# --- The signed package: release/package.args describes it for both head
+# units. QNX_CPU=x86: the original NBT's, platform qnx6.5-x86. ---
 PACKAGE_INPUT ?= $(PAYLOAD)
-PACKAGE := $(BUILD_DIR)/$(APP)-$(APP_VERSION).nbt
-PACKAGE_ARGS := @release/package.args
+PACKAGE := $(BUILD_DIR)/$(APP)-$(APP_VERSION)$(if $(filter x86,$(QNX_CPU)),-x86).nbt
+PACKAGE_ARGS := @release/package.args $(if $(filter x86,$(QNX_CPU)),--platform qnx6.5-x86)
 
 package-assets:
 	$(PYTHON) tools/prepare_fault_assets.py --out $(BUILD_DIR)/fault-assets

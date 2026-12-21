@@ -2,7 +2,8 @@
 # The host build and tests, the same under ASan/UBSan, against the
 # NBTFoundry/sdk commit in release/sdk.ref, and the head-unit forms built with
 # the NBT toolchain release that SDK pins: with the runner (module, guest) and
-# without (native). Keep the form the application uses. The package test runs
+# without (native), for NBT Evo (arm) and the original NBT (x86, the same
+# sources). Keep the form the application uses. The package test runs
 # where NBT Manager's checkout and its nbt-verify are (a workstation), not here.
 name: ci
 
@@ -57,6 +58,11 @@ jobs:
         run: make -C app -j"$(nproc)" test-asan
 
   head-unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm: NBT Evo; x86: the original NBT, same sources.
+        cpu: [arm, x86]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -80,6 +86,13 @@ jobs:
           persist-credentials: false
       - run: make -C sdk toolchain
       # Native only: diagnostics need their own process (README, "The form").
-      - run: make -C app -j"$(nproc)" native native-check
+      - if: matrix.cpu == 'arm'
+        run: make -C app -j"$(nproc)" native native-check
+      # The SDK's x86 library assembles OpenH264's decoder with NASM.
+      - if: matrix.cpu == 'x86'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
+      - if: matrix.cpu == 'x86'
+        run: make -C app -j"$(nproc)" native native-check QNX_CPU=x86 BUILD_DIR=build/x86
       # legal/NOTICE.txt is current (it carries the toolchain's notices).
-      - run: make -C app notice-check
+      - if: matrix.cpu == 'arm'
+        run: make -C app notice-check
