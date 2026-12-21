@@ -19,8 +19,8 @@ Manager's look (BMW, MINI or Supra), drawn by the SDK's UI kit. Runs on the
 [NBT Manager](https://github.com/NBTFoundry/manager), which sends every
 request to the car and refuses anything else.
 
-**Supported head units:** BMW NBT Evo (iDrive 6), and the original NBT (its own
-package, `diagnostics-<version>-x86.nbt`; [below](#the-original-nbt)).
+**Supported head units:** BMW NBT EVO (iDrive 6), and the NBT (its own
+package, `diagnostics-<version>-x86.nbt`; [below](#the-nbt)).
 
 Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
@@ -90,14 +90,16 @@ units; tap a unit for its codes and Clear (asked twice); tap a code for its
 page and a Google search for it; Units to read: tap a unit to turn it on or
 off for Read all.
 
-## The original NBT
+<a id="the-original-nbt"></a>
+
+## The NBT
 
 The same application, built for that unit's Intel CPU; the pages are drawn by
 the CPU (its graphics have no shader compiler). NBT Manager sends the requests
-the same way as on NBT Evo: through the car's gateway, or the head unit's MOST
+the same way as on NBT EVO: through the car's gateway, or the head unit's MOST
 diagnosis tunnel. Whether the gateway answers that head unit is not known yet:
 when nothing answers, the units say "no gateway" (or "not reached" through
-the tunnel), as on an NBT Evo car where NBT Manager reaches no gateway.
+the tunnel), as on an NBT EVO car where NBT Manager reaches no gateway.
 
 ## Build
 
@@ -126,7 +128,7 @@ make vm-test                                          # its health check in the 
 make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<version>.nbt
 ```
 
-The original NBT: add `QNX_CPU=x86 BUILD_DIR=build/x86` to these
+The NBT: add `QNX_CPU=x86 BUILD_DIR=build/x86` to these
 (`build/x86/diagnostics-<version>-x86.nbt`; NASM for the SDK's x86 library).
 
 `release/package.args` describes the package: the id, the capabilities and
@@ -178,7 +180,7 @@ the head-unit builds on every push and pull request. A `vX.Y.Z` tag runs
 `.github/workflows/release.yml`: NBT Manager's application release workflow
 builds the payload, signs it with the apps key after a maintainer approves
 the run (the `release` environment, secret `APPS_SIGNING_KEY`) and publishes
-`diagnostics-X.Y.Z.nbt` and `diagnostics-X.Y.Z-x86.nbt` (the original NBT, the
+`diagnostics-X.Y.Z.nbt` and `diagnostics-X.Y.Z-x86.nbt` (the NBT, the
 same sources), sequence `X*1000000 + Y*1000 + Z`.
 
 ## License
