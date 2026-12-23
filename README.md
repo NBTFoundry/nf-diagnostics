@@ -20,7 +20,8 @@ Manager's look (BMW, MINI or Supra), drawn by the SDK's UI kit. Runs on the
 request to the car and refuses anything else.
 
 **Supported head units:** BMW NBT EVO (iDrive 6), and the NBT (its own
-package, `diagnostics-<version>-x86.nbt`; [below](#the-nbt)).
+package, `diagnostics-<version>-x86.nbt`; [below](#the-nbt)). The [EntryNav2](https://nbtfoundry.github.io/compatibility.html#entrynav2)
+(beta) takes the same package as NBT EVO.
 
 Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
