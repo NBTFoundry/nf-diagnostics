@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # The host build and tests, the same under ASan/UBSan, against the
-# NBTFoundry/sdk commit in release/sdk.ref, and the head-unit forms built with
-# the NBT toolchain release that SDK pins: with the runner (module, guest) and
-# without (native), for NBT Evo (arm) and the original NBT (x86, the same
-# sources). Keep the form the application uses. The package test runs
+# NBTFoundry/sdk commit in release/sdk.ref, and the head-unit module built
+# with the NBT toolchain release that SDK pins, for NBT EVO and EntryNav2 (arm)
+# and the NBT (x86, the same sources). The package test runs
 # where NBT Manager's checkout and its nbt-verify are (a workstation), not here.
 name: ci
 
@@ -61,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # arm: NBT Evo; x86: the original NBT, same sources.
+        # arm: NBT EVO and EntryNav2; x86: the NBT, same sources.
         cpu: [arm, x86]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -85,11 +84,10 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: make -C sdk toolchain
-      # Native only: diagnostics need their own process (README, "The form").
       - if: matrix.cpu == 'arm'
-        run: make -C app -j"$(nproc)" native native-check
+        run: make -C app -j"$(nproc)" module
       - if: matrix.cpu == 'x86'
-        run: make -C app -j"$(nproc)" native native-check QNX_CPU=x86 BUILD_DIR=build/x86
+        run: make -C app -j"$(nproc)" module QNX_CPU=x86 BUILD_DIR=build/x86
       # legal/NOTICE.txt is current (it carries the toolchain's notices).
       - if: matrix.cpu == 'arm'
         run: make -C app notice-check

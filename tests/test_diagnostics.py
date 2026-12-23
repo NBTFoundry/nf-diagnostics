@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = Path(os.environ.get("NBT_DIAGNOSTICS_APP", ROOT / "build/nbt-diagnostics-host"))
 MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
-FORM = os.environ.get("NBT_APP_FORM", "native")  # the Makefile's FORM
+FORM = os.environ.get("NBT_APP_FORM", "module")  # the Makefile's FORM
 # NBT Manager's package verifier (make -C ../manager build/nbt-verify).
 VERIFY = Path(os.environ.get("NBT_VERIFY", MGR_DIR / "build" / "nbt-verify"))
 
@@ -766,9 +766,9 @@ class FaultCodesTest(unittest.TestCase):
 
 class PackageTest(unittest.TestCase):
     def test_the_package_declares_its_bridge_and_settings(self):
-        """The native form, signed with a throw-away key: bridge 1.20, the
-        diagnostics policy and the phone page, for NBT Evo and, from the same
-        package.args, for the original NBT."""
+        """The module, signed with a throw-away key: bridge 1.26, the
+        diagnostics policy and the phone page, for NBT EVO and, from the same
+        package.args, for the NBT."""
         if not (MGR_DIR / "tools/package.py").exists() or not VERIFY.exists():
             self.skipTest("the manager's tools/package.py or build/nbt-verify is missing")
         if not shutil.which("openssl"):
@@ -814,8 +814,8 @@ class PackageTest(unittest.TestCase):
                               str(public), "diagnostics", "nbt_6.5_armv7"],
                              check=True, capture_output=True, text=True).stdout
         self.assertIn("app=diagnostics\n", out)
-        self.assertIn("bridge=1.20\n", out)
-        self.assertIn("bridge-uses=show,controller\n", out)
+        self.assertIn("bridge=1.26\n", out)
+        self.assertIn("bridge-uses=show,controller,runner\n", out)
         self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
         self.assertIn("bridge-diag=01:codes+clear,0d:codes+clear,12:codes+clear,13:codes+clear,"
                       "18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,"

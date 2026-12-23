@@ -17,7 +17,7 @@
 #                     the runner; native-check: its imports exist on the car
 #   vm-test           FORM's payload in the SDK's VM
 #   package           FORM's signed package (APP_KEY; APP_VERSION, APP_SEQ)
-# QNX_CPU=x86 BUILD_DIR=build/x86 builds them for the original NBT (the same
+# QNX_CPU=x86 BUILD_DIR=build/x86 builds them for the NBT (the same
 # sources; its package is diagnostics-<version>-x86.nbt, platform qnx6.5-x86).
 #   fault-assets      the fault title assets (data/fault_text/assets, git LFS)
 #   format, clean
@@ -25,8 +25,8 @@ SHELL := /bin/bash
 
 # The application's id, as in release/package.args.
 APP := diagnostics
-# The form the package carries: native, as diagnostics need (README, "The form").
-FORM ?= native
+# The form the package carries: module, guest or native (README, "The form").
+FORM ?= module
 
 BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
@@ -253,37 +253,30 @@ endif
 # sdk/docs/native-apps.md for what it needs): the health check, and with the
 # runner (which fakes both) a user launch that must draw frames and stop
 # cleanly. ---
-ifeq ($(FORM),native)
-VM_DIR := $(BUILD_DIR)/vm
-# The car's pages must be the desktop's, every byte (the SDK's NEON LVGL on
-# NBT Evo, its portable path on the original NBT): tools/first_frame.py runs the desktop build's health check for
-# their digests.
-vm-test: $(NATIVE_APP) $(HOST_APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
-	@mkdir -p $(VM_DIR)
-	cp $(NATIVE_APP) $(VM_DIR)/nbt-$(APP)
+VM_PROGRAM := $(if $(filter native,$(FORM)),$(notdir $(PAYLOAD)),nbt-runner --nbt-payload /proc/boot/$(notdir $(PAYLOAD)))
+VM_FILES := $(PAYLOAD) $(if $(filter native,$(FORM)),,$(NBT_SDK_RUNNER))
+VM_SLAY := -c "slay -s TERM $(if $(filter native,$(FORM)),$(notdir $(PAYLOAD)),nbt-runner)" -c "waitfor /none 3"
+VM_TITLES := data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
+VM_USER := NBT_LAUNCH=user NBT_SURFACE=5 NBT_RUNNER_FAKE_GL=1 NBT_RUNNER_FAKE_CHANNELS=1
+# The pages must be the desktop's, every byte (the SDK's NEON LVGL on NBT EVO,
+# its portable path on the NBT): tools/first_frame.py runs the desktop build's
+# health check for their digests.
+vm-test: $(VM_FILES) $(HOST_APP) $(VM_TITLES)
 	frames="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frames" && \
 	expect=() && while IFS= read -r line; do expect+=(-x "$$line"); done <<< "$$frames" && \
-	QEMU_RUN_SECS=60 $(NBT_SDK_VM_RUN) \
-		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr nbt-$(APP) &" -c "waitfor /none 10" \
-		-c "slay -s TERM nbt-$(APP)" -c "waitfor /none 2" \
-		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \
-		$(VM_DIR)/nbt-$(APP) data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqlite.zst
-else
-VM_RUN := NBT_DATA_DIR=/dev/shmem nbt-runner --nbt-payload /proc/boot/$(notdir $(PAYLOAD))
-vm-test: $(NBT_SDK_RUNNER) $(PAYLOAD)
 	QEMU_RUN_SECS=120 $(NBT_SDK_VM_RUN) \
-		-c "NBT_LAUNCH=check $(VM_RUN) &" \
-		-c "waitfor /none 10" -c "slay -s TERM nbt-runner" -c "waitfor /none 3" \
-		-c "NBT_LAUNCH=user NBT_SURFACE=5 NBT_RUNNER_FAKE_GL=1 NBT_RUNNER_FAKE_AUDIO=1 $(VM_RUN) &" \
-		-c "waitfor /none 20" -c "slay -s TERM nbt-runner" -c "waitfor /none 3" \
-		-x 'ready, 1280x480' -x 'fake-gl: closed: [1-9][0-9]* frames' \
-		$^
-endif
+		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr $(VM_PROGRAM) &" \
+		-c "waitfor /none 10" $(VM_SLAY) \
+		$(if $(filter native,$(FORM)),,-c "$(VM_USER) NBT_DATA_DIR=/dev/shmem $(VM_PROGRAM) &" \
+			-c "waitfor /none 10" $(VM_SLAY) -x 'fake-(gl|video): closed: [1-9][0-9]* frames') \
+		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \
+		$(VM_FILES) $(VM_TITLES)
 
 # Every language's pages, the car's against the desktop's (Chinese and
 # Japanese glyphs drawn too).
-vm-languages: $(NATIVE_APP) $(HOST_APP)
-	$(PYTHON) tools/check_language_frames.py --host $(HOST_APP) --native $(NATIVE_APP) --sdk $(NBT_SDK_ROOT)
+vm-languages: $(VM_FILES) $(HOST_APP)
+	$(PYTHON) tools/check_language_frames.py --host $(HOST_APP) --program "$(VM_PROGRAM)" \
+		--sdk $(NBT_SDK_ROOT) $(VM_FILES)
 
 # --- The fault title assets: one compressed runtime database per language,
 # from data/fault_text (git LFS; --assets of the package writer takes the
@@ -292,7 +285,7 @@ fault-assets:
 	$(PYTHON) tools/make_fault_assets.py
 
 # --- The signed package: release/package.args describes it for both head
-# units. QNX_CPU=x86: the original NBT's, platform qnx6.5-x86. ---
+# units. QNX_CPU=x86: the NBT's, platform qnx6.5-x86. ---
 PACKAGE_INPUT ?= $(PAYLOAD)
 PACKAGE := $(BUILD_DIR)/$(APP)-$(APP_VERSION)$(if $(filter x86,$(QNX_CPU)),-x86).nbt
 PACKAGE_ARGS := @release/package.args $(if $(filter x86,$(QNX_CPU)),--platform qnx6.5-x86)

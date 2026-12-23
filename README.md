@@ -123,13 +123,13 @@ checkout (`../manager`, or `NBT_MGR_DIR`) with `nbt-verify` built
 Head unit, with the NBT toolchain (`make -C ../sdk toolchain` once):
 
 ```sh
-make -j"$(nproc)" native native-check                 # build/nbt-diagnostics-native
+make -j"$(nproc)" module                              # build/nbt-diagnostics.so
 make vm-test                                          # its health check in the SDK's VM
 make APP_KEY=/path/to/apps-signing-key.pem package    # build/diagnostics-<version>.nbt
 ```
 
 The NBT: add `QNX_CPU=x86 BUILD_DIR=build/x86` to these
-(`build/x86/diagnostics-<version>-x86.nbt`; NASM for the SDK's x86 library).
+(`build/x86/diagnostics-<version>-x86.nbt`).
 
 `release/package.args` describes the package: the id, the capabilities and
 the settings. `release/sdk.ref` is the SDK commit CI and releases build
@@ -169,9 +169,9 @@ make APP_KEY=~/.nbt/diagnostics-key.pem package
 
 ## The form
 
-Native only: a program NBT Manager starts itself, not through `nbt-runner`.
-Diagnostics need it (bridge 1.9, `diag` and `companion`; NBT Manager's
-`docs/app-bridge.md`).
+A module: NBT Manager's `nbt-runner` loads it and passes it the diagnostics
+(bridge 1.26; the SDK's `docs/native-apps.md`). `FORM=guest` or `FORM=native`
+builds the other forms from the same sources.
 
 ## Releases
 
