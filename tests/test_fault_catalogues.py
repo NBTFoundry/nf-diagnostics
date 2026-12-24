@@ -11,7 +11,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "data/fault_text/assets"
-LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja")
+# The kit's Latin fonts draw these (tools/make_title_fonts.py).
+KIT = {chr(c) for c in (*range(0x100, 0x180), 0x401, *range(0x410, 0x450), 0x451)}
+LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja", "cs", "pl", "pt", "ru", "ko")
 APP = Path(os.environ.get("NBT_DIAGNOSTICS_APP", ROOT / "build/nbt-diagnostics-host"))
 PROBE = APP.parent / ("fault-probe-asan" if APP.name.endswith("asan") else "fault-probe")
 
@@ -38,6 +40,7 @@ class FaultCataloguesTest(unittest.TestCase):
             self.assertEqual(self.lookup(tmp, "ja"), ["en", "English"])
             self.assertEqual(self.lookup(tmp, "../../fr"), ["en", "English"])
             self.assertEqual(self.lookup(tmp, "auto"), ["en", "English"])
+            self.assertEqual(self.lookup(tmp, "zh-TW"), ["en", "English"])
             self.assertEqual(self.lookup(tmp, "fr", code=0xFFFFFF), ["fr", "<missing>"])
             self.assertEqual(self.lookup(tmp, "fr", address=0x29), ["fr", "<missing>"])
             (tmp / "fr.sqlite.zst").write_bytes(b"corrupt frame")
@@ -45,7 +48,7 @@ class FaultCataloguesTest(unittest.TestCase):
             (tmp / "en.sqlite.zst").unlink()
             self.assertEqual(self.lookup(tmp, "fr"), ["en", "<missing>"])
 
-    def test_all_seven_shipped_catalogues_and_fonts(self):
+    def test_all_shipped_catalogues_and_fonts(self):
         self.assertEqual({p.name for p in ASSETS.iterdir()}, {lang + ".sqlite.zst" for lang in LANGUAGES})
         glyphs = json.loads((ROOT / "src/fault_fonts/glyphs.json").read_text())["characters"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -59,7 +62,7 @@ class FaultCataloguesTest(unittest.TestCase):
                         title = db.execute("SELECT title FROM fault WHERE address=18 AND code=? ORDER BY rowid LIMIT 1", (0x120308,)).fetchone()[0]
                         code = "zh" if lang == "zh-cn" else lang
                         self.assertEqual(self.lookup(ASSETS, code), [code, title])
-                        face = "sc" if lang == "zh-cn" else "jp" if lang == "ja" else "latin"
-                        supported = set(glyphs[face]) | {chr(c) for c in range(32, 127)} | {"°", "•"}
+                        face = {"zh-cn": "sc", "ja": "jp", "ko": "kr"}.get(lang, "latin")
+                        supported = set(glyphs[face]) | {chr(c) for c in range(32, 127)} | {"°", "•"} | KIT
                         missing = {c for (text,) in db.execute("SELECT title FROM fault") for c in text if c not in supported}
                         self.assertEqual(missing, set())

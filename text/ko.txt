@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: MPL-2.0
+# Diagnostics' texts, ko (en.txt defines the keys).
+title = 진단
+
+# The control units' roles
+role_engine = 엔진
+role_second_engine = 두 번째 엔진
+role_gearbox = 변속기
+role_transfer_case = 트랜스퍼 케이스
+role_stability = 차체 자세 제어
+role_airbags = 에어백
+role_steering = 스티어링
+role_body = 차체
+role_tailgate = 테일게이트
+
+# A code's state
+state_active = 현재 고장
+state_stored = 저장됨
+state_pending = 미확정
+state_permanent = 영구
+
+# A unit's state in a few words (lists)
+summary_not_read = 읽지 않음
+summary_reading = 읽는 중...
+summary_clearing = 삭제하는 중...
+summary_no_answer = 응답 없음
+summary_refused = 거부됨({1})
+summary_not_reached = 연결 안 됨
+summary_no_gateway = 게이트웨이 없음
+summary_gateway_busy = 게이트웨이 사용 중
+summary_not_parked = 삭제하려면 정차하세요
+summary_failed = 실패
+summary_obd_code = OBD 코드 {1}개
+summary_obd_codes = OBD 코드 {1}개
+summary_code = 코드 {1}개
+summary_codes = 코드 {1}개
+summary_cleared = 삭제됨, 코드 없음
+summary_no_codes = 코드 없음
+
+# The car as a whole
+overall_reading = 차량을 읽는 중...
+overall_code_unit = 제어 유닛 {2}개에 고장 코드 {1}개가 있습니다.
+overall_code_units = 제어 유닛 {2}개에 고장 코드 {1}개가 있습니다.
+overall_codes_unit = 제어 유닛 {2}개에 고장 코드 {1}개가 있습니다.
+overall_codes_units = 제어 유닛 {2}개에 고장 코드 {1}개가 있습니다.
+no_fault_codes = 고장 코드가 없습니다.
+overall_no_gateway = 게이트웨이에 연결할 수 없습니다.
+overall_no_answer = 응답한 제어 유닛이 없습니다.
+not_read_yet = 아직 읽지 않았습니다.
+advice_ignition = 엔진 제어 유닛이 응답하지 않습니다. 차량 전원이 켜져 있나요(IG ON)?
+advice_head_unit = 헤드유닛을 통해 읽었습니다.
+advice_gateway = 차량 게이트웨이를 통해 읽었습니다.
+
+# A unit's state in a sentence
+explain_reading = 읽는 중...
+explain_clearing = 삭제하는 중...
+explain_no_answer = 응답이 없습니다. 이 차량에 없는 유닛이거나 차량 전원(IG ON)이 꺼져 있습니다.
+explain_refused = 제어 유닛이 요청을 거부했습니다(코드 {1}).
+explain_not_reached = 헤드유닛을 통해 연결할 수 없습니다. 차량 전원이 켜져 있나요(IG ON)?
+explain_no_gateway = NBT Manager가 게이트웨이에 연결하지 못했습니다.
+explain_gateway_busy = 다른 진단기가 차량 게이트웨이를 사용 중입니다.
+explain_not_parked = 차량을 세운 다음 삭제하세요.
+explain_failed = 요청이 실패했습니다.
+explain_came_back = 삭제했지만 바로 다시 나타났습니다. 고장이 아직 남아 있습니다.
+explain_cleared = 삭제했습니다. 남은 고장 코드가 없습니다.
+explain_code = 고장 코드 {1}개. 코드를 선택하면 의미를 볼 수 있습니다.
+explain_codes = 고장 코드 {1}개. 코드를 선택하면 의미를 볼 수 있습니다.
+explain_obd_code = OBD 고장 코드 {1}개. 코드를 선택하면 의미를 볼 수 있습니다.
+explain_obd_codes = OBD 고장 코드 {1}개. 코드를 선택하면 의미를 볼 수 있습니다.
+
+# A code's own page
+details_reading = 제어 유닛에 저장된 정보를 읽는 중...
+seen_255 = {1}회 이상 발생했습니다.
+seen_once = {1}회 발생했습니다.
+seen_times = {1}회 발생했습니다.
+seen_between = 처음 발생 {1} km, 마지막 발생 {2} km.
+seen_at = {1} km에서 발생했습니다.
+class_at_once = BMW 권장: 즉시 점검을 받으세요.
+class_next_stop = BMW 권장: 다음 정차 시 점검하세요.
+class_next_service = BMW 권장: 다음 정비 때 점검을 받으세요.
+likely_cause = 예상 원인: {1}
+obd_code = OBD 코드 {1}.
+code_type = 유형: {1}.
+network_signal = 다른 제어 유닛의 신호가 없거나 잘못되었습니다.
+network_fault_info = 네트워크 오류: 다른 제어 유닛의 신호가 없거나 잘못되었습니다.
+network_follows = 다른 제어 유닛의 고장이나 배터리 전압 저하로 나타나는 경우가 많습니다.
+search_signal = 정확한 신호를 알아보려면 검색하세요: "BMW {1} {2}"
+search_meaning = 정확한 의미를 알아보려면 검색하세요: "BMW {1} {2}"
+search_bmw_code = 설명이 없는 BMW 코드입니다. 다음을 검색하세요: "BMW {1} {2}"
+status_failing = 현재 고장 상태입니다.
+status_confirmed = 확정: 제어 유닛의 메모리에 저장되어 있습니다.
+status_kept = 현재는 정상이지만 과거 고장이 메모리에 남아 있습니다.
+status_pending = 미확정: 감지되었지만 아직 확정되지 않았습니다.
+status_failed_this_drive = 이번 주행 중에 고장이 발생했습니다.
+status_warning_light = 경고등을 켜도록 요청하고 있습니다.
+status_failed_since_clear = 마지막으로 코드를 삭제한 뒤 고장이 발생했습니다.
+status_not_tested_since_clear = 마지막으로 코드를 삭제한 뒤 점검이 아직 끝나지 않았습니다.
+status_not_tested_this_drive = 이번 주행에서 아직 점검하지 않았습니다.
+status_byte = 상태 바이트 {1}.
+search_maker_code = 설명이 없는 제조사 코드입니다. 다음을 검색하세요: "BMW {1}"
+obd_stored = 저장됨: 제어 유닛이 확정한 고장입니다.
+obd_pending = 미확정: 한 번 감지되었고 아직 확정되지 않았습니다.
+obd_permanent = 영구: 제어 유닛이 수리를 확인할 때까지 삭제해도 남아 있습니다.
+obd_mil = 보통 엔진 경고등이 켜집니다.
+
+# Beside a code in a list
+note_warning_light = 경고등 켜짐
+note_warning_light_after = , 경고등 켜짐
+note_failed_this_drive = 이번 주행 중 발생
+note_failed_this_drive_after = , 이번 주행 중 발생
+more_codes = 외 {1}개
+maker_code = 제조사 코드
+maker_code_row = 제조사 코드
+likely = 예상: {1}
+
+# Clearing a unit's codes
+clear_question = {1}({2})의 고장 코드를 모두 삭제할까요? 정차 중에만 할 수 있습니다.
+clear_title = 고장 코드 삭제
+clear_yes = 예, 삭제
+
+# The phone's page
+read_all = 모든 유닛 읽기
+read_chosen = 유닛 {2}개 중 {1}개 읽기
+units_to_read = 읽을 유닛
+units_to_read_info = 모두 읽기를 누르면 켜진 유닛만 읽습니다. 하나는 항상 켜져 있어야 합니다.
+phone_turn_unit = 유닛을 탭하면 켜거나 끌 수 있습니다
+phone_units = 유닛을 탭하면 코드를 볼 수 있습니다
+phone_all_units = 모든 유닛
+phone_clear_them = 삭제
+phone_keep_them = 그대로 두기
+phone_codes = 코드를 탭하면 의미를 볼 수 있습니다
+phone_legend = 현재 고장: 발생 중. 저장됨: 과거에 발생, 지금은 정상. 미확정: 감지됨, 확정 전.
+phone_clear_unit = {1} 코드 삭제
+phone_state = 상태: {1}.
+phone_search = Google 검색: {1}
+phone_unit_codes = {1} 코드 모두 보기
+
+# The car's screen
+no_diag = 이 앱에서 진단 기능을 쓸 수 없습니다. NBT Manager를 업데이트하세요.
+read_again = 다시 읽기
+clear_codes = 코드 삭제
+
+# The kind of fault a code's number tells
+kind_network = 네트워크 오류
+kind_unit = 제어 유닛 자체(코딩, 메모리, 전원)
+kind_air_intake = 흡기(스로틀, 공기량)
+kind_pedal = 가속 페달
+kind_engine_computer = 엔진 제어 유닛(내부, 대기압)
+kind_boost = 흡기 및 과급
+kind_cooling = 냉각(냉각수 온도)
+kind_temperature = 온도 센서(흡기, 외기)
+kind_fuel = 연료 시스템
+kind_mixture = 혼합비 제어
+kind_exhaust = 배기(산소 센서, 촉매 변환기)
+kind_valve_timing = 밸브 타이밍(VANOS, Valvetronic, 캠샤프트)
+kind_ignition = 점화 및 실화
+kind_cylinder = 특정 실린더의 분사 및 점화
+kind_crankshaft = 크랭크샤프트 센서
+kind_tank_venting = 연료 탱크 환기
+kind_speed_signal = 차량 속도 신호
+kind_immobiliser = 이모빌라이저 및 코딩
+kind_power_supply = IG ON 전원 공급
+kind_engine_off_timer = 엔진 정지 타이머
+kind_gear_sensors = 기어 및 클러치 센서
+kind_wheel_speed = 휠 속도 센서
+kind_oil = 엔진 오일(압력, 유량, 온도)
+kind_thermostat = 서모스탯
+kind_idle = 공회전 속도
+kind_engine_computer_temperature = 엔진 제어 유닛 온도

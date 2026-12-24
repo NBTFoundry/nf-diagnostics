@@ -8,7 +8,7 @@ zstd frame takes it (same options as its packaging).
 
     git lfs pull -I data/fault_text
     tools/make_fault_assets.py [--out data/fault_text/assets] [--source data/fault_text]
-                               [--languages en,de,fr,it,es,zh-cn,ja]
+                               [--languages en,de,fr,it,es,zh-cn,ja,cs,pl,pt,ru,ko]
 
 The source databases keep the ids; these files answer one question only —
 the title of `code` at `address` — so they carry none, and the duplicates
@@ -29,8 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The manager's frame, so the same bytes for the same file (package.py).
 ZSTD_ARGS = ("-19", "--zstd=wlog=23", "--single-thread", "--no-progress", "-q", "-c")
 LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
-# The languages packaged for now; en is the one every other falls back to.
-LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja")
+# The languages packaged; en is the one every other falls back to (zh-tw's
+# titles are English in the data set: no file).
+LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja", "cs", "pl", "pt", "ru", "ko")
 
 
 def runtime_database(source: Path, path: Path) -> tuple[int, int]:
@@ -53,7 +54,9 @@ def runtime_database(source: Path, path: Path) -> tuple[int, int]:
             "SELECT address, code, title, count(*) FROM fault_code"
             " WHERE address IS NOT NULL GROUP BY address, code, title"):
         # Single-line UTF-8 titles; keep visible wording and combine variants.
-        title = " ".join(title.replace("\u200b", "").replace("\u200c", "").split())
+        # U+F02D is a Symbol font's hyphen (private use: no font draws it).
+        title = title.replace("\uf02d", "-").replace("\u200b", "").replace("\u200c", "")
+        title = " ".join(title.split())
         key = address, code, title
         counts[key] = counts.get(key, 0) + count
     # The first row of a code is its most common title, then lexical ties.

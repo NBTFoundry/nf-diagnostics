@@ -74,7 +74,9 @@ const char* lookup(Catalogue& cat, uint8_t address, uint32_t dtc) {
 
 bool fault_text_open(const char* assets, const char* wanted) {
   fault_text_close();
-  static const char* const codes[] = {"en", "de", "fr", "it", "es", "zh", "ja"};
+  // Not zh-TW: the data set's own titles for Taiwan are English.
+  static const char* const codes[] = {"en", "de", "fr", "it", "es", "zh", "ja",
+                                      "cs", "pl", "pt", "ru", "ko"};
   for (unsigned i = 0; wanted && i < sizeof(codes) / sizeof(codes[0]); ++i) {
     if (!strcmp(wanted, codes[i])) language = codes[i];
   }

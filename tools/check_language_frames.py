@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = ("en", "fr", "de", "it", "es", "zh", "ja")
+LANGUAGES = ("en", "fr", "de", "it", "es", "zh", "ja", "cs", "pl", "pt", "ru", "ko", "zh-TW")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

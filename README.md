@@ -163,8 +163,8 @@ make APP_KEY=~/.nbt/diagnostics-key.pem package
 | `src/main.cpp` | The bridge, the window (the SDK's `nbt::ui::Window`), the loop |
 | `src/screen.*` | The pages (the SDK's UI kit) and what the controls do on them |
 | `src/scanner.*`, `src/units.*` | The requests, on their own thread; the units, codes and texts |
-| `text/`, `src/text.*`, `src/i18n.*` | The texts in seven languages (`text/`, `make text`) and how they are filled |
-| `src/fonts/`, `src/fault_fonts/`, `src/fault_fonts.*` | Fonts: the texts' Chinese and Japanese (`make text`), the fault titles' (`make title-fonts`) after the kit's |
+| `text/`, `src/text.*`, `src/i18n.*` | The texts in NBT Manager's languages (`text/`, `make text`) and how they are filled |
+| `src/fonts/`, `src/fault_fonts/`, `src/fault_fonts.*` | Fonts: the texts' Chinese, Japanese and Korean (`make text`), the fault titles' (`make title-fonts`) after the kit's |
 | `src/phone_page.*` | The page in the phone app |
 | `src/obd.*`, `src/generated/obd_text.cpp` | OBD codes: parsing, and their texts (written by `tools/make_obd_text.py` from an OBDex checkout; then `make notice`) |
 
@@ -196,9 +196,11 @@ See [legal/README.md](legal/README.md) for third-party license notices.
 
 ## Fault descriptions
 
-The package includes seven compressed SQLite catalogues: English, German,
-French, Italian, Spanish, Simplified Chinese and Japanese. On launch it reads
-`NBT_LANGUAGE` from NBT Manager (0.21.0 or later); `zh` selects `zh-cn`.
+The package includes twelve compressed SQLite catalogues: English, German,
+French, Italian, Spanish, Simplified Chinese, Japanese, Czech, Polish,
+Portuguese, Russian and Korean. On launch it reads `NBT_LANGUAGE` from NBT
+Manager (0.21.0 or later); `zh` selects `zh-cn`, and `zh-TW` shows English
+titles, as the data set has no others for Taiwan.
 Missing languages or individual translations fall back to English. A fault
 absent from both catalogues keeps its existing category and web search.
 The screen and phone interface, fault states, occurrence counts, mileage history,
@@ -208,7 +210,7 @@ and likely causes keep their English source text.
 The databases remain compressed in `NBT_ASSETS_DIR`. Statically linked SQLite
 and Zstandard open the selected catalogue and English in memory, without
 writing an uncompressed database to disk. `make package-assets` stages only
-these seven languages; source databases retain the translation IDs.
+these languages; source databases retain the translation IDs.
 `make fault-assets` regenerates them; `make title-fonts` draws every character
 of their titles, at the size of the kit's line font, into `src/fault_fonts`
 (Pillow, fontTools and Noto Sans CJK Regular 2.004): fallbacks after the
@@ -216,7 +218,7 @@ kit's fonts.
 
 The interface texts are `text/<language>.txt`, in the SDK's format (one
 `key = text` per line, `{1}` and `{2}` filled at run time). `make text`
-generates `src/text.*` and the fonts of their Chinese and Japanese
+generates `src/text.*` and the fonts of their Chinese, Japanese and Korean
 characters (the SDK's `tools/ui_text.py` and `tools/make_ui_fonts.py`);
 `make test` checks both. The status line NBT Manager shows is English ASCII,
 not a text of the catalog. `make vm-languages` checks that every language

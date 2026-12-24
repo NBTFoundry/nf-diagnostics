@@ -52,7 +52,7 @@ $(error $(NBT_SDK_ROOT) has no nbt-stamp.mk: update that SDK checkout)
 endif
 
 # --- Our sources: the screens, the texts (text/, generated), the fonts of
-# their Chinese and Japanese characters and of the fault titles (generated,
+# their Chinese, Japanese and Korean characters and of the fault titles (generated,
 # C). The UI kit, its fonts and LVGL come from the SDK (NBT_SDK_UI_*). ---
 APP_SRC := src/main.cpp src/i18n.cpp src/text.cpp src/units.cpp src/choice.cpp src/scanner.cpp \
 	src/phone_page.cpp src/screen.cpp src/fault_fonts.cpp src/obd.cpp src/fault_text.cpp src/generated/obd_text.cpp
@@ -105,14 +105,14 @@ $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 $(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(call font_objs,host) $(RUNTIME_ASAN) $(NBT_SDK_UI_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
-# --- Texts: text/*.txt into C++, their Chinese and Japanese characters into
+# --- Texts: text/*.txt into C++, their Chinese, Japanese and Korean characters into
 # fonts on the kit's Latin ones (Noto Sans CJK: a distribution's
 # fonts-noto-cjk). The fault titles' fonts come from the title databases
 # (tools/make_title_fonts.py). Generated files are committed; the tests check
 # them. ---
 NOTO_CJK ?= /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
 UI_TEXT = $(PYTHON) $(NBT_SDK_ROOT)/tools/ui_text.py --catalog text --header src/text.hpp \
-	--source src/text.cpp --namespace diagnostics --guard NF_DIAGNOSTICS_TEXT_HPP
+	--source src/text.cpp --namespace diagnostics --guard NF_DIAGNOSTICS_TEXT_HPP --all
 UI_FONTS = $(PYTHON) $(NBT_SDK_ROOT)/tools/make_ui_fonts.py --catalog text --out src/fonts
 
 text:
@@ -272,8 +272,8 @@ vm-test: $(VM_FILES) $(HOST_APP) $(VM_TITLES)
 		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \
 		$(VM_FILES) $(VM_TITLES)
 
-# Every language's pages, the car's against the desktop's (Chinese and
-# Japanese glyphs drawn too).
+# Every language's pages, the car's against the desktop's (Chinese, Japanese
+# and Korean glyphs drawn too).
 vm-languages: $(VM_FILES) $(HOST_APP)
 	$(PYTHON) tools/check_language_frames.py --host $(HOST_APP) --program "$(VM_PROGRAM)" \
 		--sdk $(NBT_SDK_ROOT) $(VM_FILES)

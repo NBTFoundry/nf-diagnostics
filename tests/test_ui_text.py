@@ -8,7 +8,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = ("en", "fr", "de", "it", "es", "zh", "ja")
+LANGUAGES = ("en", "fr", "de", "it", "es", "zh", "ja", "cs", "pl", "pt", "ru", "ko", "zh-TW")
 ROLES = ("engine", "second_engine", "gearbox", "transfer_case", "stability", "airbags", "steering",
          "body")
 

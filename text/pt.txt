@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnóstico
+
+# The control units' roles
+role_engine = motor
+role_second_engine = segundo motor
+role_gearbox = caixa de velocidades
+role_transfer_case = caixa de transferência
+role_stability = estabilidade
+role_airbags = airbags
+role_steering = direção
+role_body = carroçaria
+role_tailgate = porta da bagageira
+
+# A code's state
+state_active = ativo
+state_stored = guardado
+state_pending = pendente
+state_permanent = permanente
+
+# A unit's state in a few words (lists)
+summary_not_read = não lida
+summary_reading = a ler...
+summary_clearing = a apagar...
+summary_no_answer = sem resposta
+summary_refused = recusado ({1})
+summary_not_reached = inacessível
+summary_no_gateway = sem gateway
+summary_gateway_busy = gateway ocupado
+summary_not_parked = pare o carro para apagar
+summary_failed = falhou
+summary_obd_code = {1} código OBD
+summary_obd_codes = {1} códigos OBD
+summary_code = {1} código
+summary_codes = {1} códigos
+summary_cleared = apagados, sem códigos
+summary_no_codes = sem códigos
+
+# The car as a whole
+overall_reading = A ler o carro...
+overall_code_unit = {1} código de avaria em {2} unidade.
+overall_code_units = {1} código de avaria em {2} unidades.
+overall_codes_unit = {1} códigos de avaria em {2} unidade.
+overall_codes_units = {1} códigos de avaria em {2} unidades.
+no_fault_codes = Sem códigos de avaria.
+overall_no_gateway = Não foi possível aceder a nenhum gateway.
+overall_no_answer = Nenhuma unidade respondeu.
+not_read_yet = Ainda não foi lida.
+advice_ignition = A unidade do motor não responde: a ignição está ligada?
+advice_head_unit = Leitura através da unidade multimédia.
+advice_gateway = Leitura através do gateway do carro.
+
+# A unit's state in a sentence
+explain_reading = A ler...
+explain_clearing = A apagar...
+explain_no_answer = Sem resposta: o carro pode não a ter, ou a ignição está desligada.
+explain_refused = A unidade recusou o pedido (código {1}).
+explain_not_reached = Inacessível através da unidade multimédia: a ignição está ligada?
+explain_no_gateway = O NBT Manager não conseguiu aceder a nenhum gateway.
+explain_gateway_busy = Outro aparelho de diagnóstico está a usar o gateway do carro.
+explain_not_parked = Pare o carro e depois apague.
+explain_failed = O pedido falhou.
+explain_came_back = Apagados, mas voltaram de imediato: estas avarias continuam presentes.
+explain_cleared = Apagados: já não há códigos de avaria.
+explain_code = {1} código de avaria: escolha-o para saber o que significa.
+explain_codes = {1} códigos de avaria: escolha um para saber o que significa.
+explain_obd_code = {1} código de avaria OBD: escolha-o para saber o que significa.
+explain_obd_codes = {1} códigos de avaria OBD: escolha um para saber o que significa.
+
+# A code's own page
+details_reading = A ler o que a unidade guardou sobre ele...
+seen_255 = Detetado {1} vezes ou mais.
+seen_once = Detetado {1} vez.
+seen_times = Detetado {1} vezes.
+seen_between = Detetado pela primeira vez aos {1} km, pela última aos {2} km.
+seen_at = Detetado aos {1} km.
+class_at_once = BMW: mande verificar de imediato.
+class_next_stop = BMW: mande verificar na próxima paragem.
+class_next_service = BMW: mande verificar na próxima revisão.
+likely_cause = Causa provável: {1}
+obd_code = Código OBD {1}.
+code_type = Tipo: {1}.
+network_signal = Um sinal de outra unidade estava em falta ou era inválido.
+network_fault_info = Avaria de rede: um sinal de outra unidade estava em falta ou era inválido.
+network_follows = Surge muitas vezes após uma avaria noutra unidade ou com a bateria fraca.
+search_signal = Para saber o sinal exato, pesquise «BMW {1} {2}».
+search_meaning = Para saber o significado exato, pesquise «BMW {1} {2}».
+search_bmw_code = Código da BMW, sem descrição aqui: pesquise «BMW {1} {2}».
+status_failing = Avaria presente neste momento.
+status_confirmed = Confirmado: guardado na memória da unidade.
+status_kept = Avaria não presente agora: ficou guardada na memória.
+status_pending = Pendente: detetado, ainda não confirmado.
+status_failed_this_drive = A avaria já ocorreu nesta viagem.
+status_warning_light = Pede uma luz de aviso.
+status_failed_since_clear = A avaria ocorreu desde a última vez que os códigos foram apagados.
+status_not_tested_since_clear = Teste ainda incompleto desde que os códigos foram apagados.
+status_not_tested_this_drive = Ainda não testado nesta viagem.
+status_byte = Byte de estado {1}.
+search_maker_code = Código do fabricante do carro, sem descrição aqui: pesquise «BMW {1}».
+obd_stored = Guardado: confirmado pela unidade.
+obd_pending = Pendente: detetado uma vez, ainda não confirmado.
+obd_permanent = Permanente: só desaparece quando a unidade confirmar a reparação.
+obd_mil = Costuma acender a luz de aviso do motor.
+
+# Beside a code in a list
+note_warning_light = luz de aviso acesa
+note_warning_light_after = , luz de aviso acesa
+note_failed_this_drive = ocorreu nesta viagem
+note_failed_this_drive_after = , ocorreu nesta viagem
+more_codes = e mais {1}
+maker_code = um código do fabricante do carro
+maker_code_row = código do fabricante do carro
+likely = Provável: {1}
+
+# Clearing a unit's codes
+clear_question = Apagar todos os códigos de avaria de {1} ({2})? Só com o carro parado.
+clear_title = Apagar códigos de avaria
+clear_yes = Sim, apagar
+
+# The phone's page
+read_all = Ler todas as unidades
+read_chosen = Ler {1} de {2} unidades
+units_to_read = Unidades a ler
+units_to_read_info = São lidas as unidades ativadas. Fica sempre pelo menos uma.
+phone_turn_unit = Toque numa unidade para a ativar ou desativar
+phone_units = Toque numa unidade para ver os códigos
+phone_all_units = Todas as unidades
+phone_clear_them = Apagar
+phone_keep_them = Manter
+phone_codes = Toque num código para saber o que significa
+phone_legend = ativo: avaria presente. guardado: já ocorreu, não está presente. pendente: detetado, por confirmar.
+phone_clear_unit = Apagar os códigos de {1}
+phone_state = Estado: {1}.
+phone_search = Pesquisar no Google: {1}
+phone_unit_codes = Todos os códigos de {1}
+
+# The car's screen
+no_diag = O NBT Manager não dá acesso ao diagnóstico a esta app: atualize-o.
+read_again = Ler novamente
+clear_codes = Apagar códigos
+
+# The kind of fault a code's number tells
+kind_network = avaria de rede
+kind_unit = a própria unidade (codificação, memória, alimentação)
+kind_air_intake = admissão de ar (borboleta, massa de ar)
+kind_pedal = pedal do acelerador
+kind_engine_computer = unidade do motor (interno, pressão atmosférica)
+kind_boost = admissão de ar e turbo
+kind_cooling = refrigeração (temperatura do líquido)
+kind_temperature = sensores de temperatura (admissão, ar exterior)
+kind_fuel = sistema de combustível
+kind_mixture = controlo da mistura
+kind_exhaust = escape (sondas lambda, catalisador)
+kind_valve_timing = distribuição (VANOS, Valvetronic, árvores de cames)
+kind_ignition = ignição e falhas de combustão
+kind_cylinder = injeção e ignição de um cilindro
+kind_crankshaft = sensor da cambota
+kind_tank_venting = ventilação do depósito de combustível
+kind_speed_signal = sinal de velocidade do veículo
+kind_immobiliser = imobilizador e codificação
+kind_power_supply = alimentação com a ignição ligada
+kind_engine_off_timer = temporizador de motor desligado
+kind_gear_sensors = sensores da caixa e da embraiagem
+kind_wheel_speed = sensores de velocidade das rodas
+kind_oil = óleo do motor (pressão, nível, temperatura)
+kind_thermostat = termóstato
+kind_idle = ralenti
+kind_engine_computer_temperature = temperatura da unidade do motor

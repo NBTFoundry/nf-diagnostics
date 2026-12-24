@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: MPL-2.0
+# Diagnostics' texts, zh-TW (en.txt defines the keys).
+title = 診斷
+
+# The control units' roles
+role_engine = 引擎
+role_second_engine = 引擎 2
+role_gearbox = 變速箱
+role_transfer_case = 分動箱
+role_stability = 車身穩定系統
+role_airbags = 安全氣囊
+role_steering = 轉向系統
+role_body = 車身
+role_tailgate = 尾門
+
+# A code's state
+state_active = 故障中
+state_stored = 已儲存
+state_pending = 待確認
+state_permanent = 永久
+
+# A unit's state in a few words (lists)
+summary_not_read = 尚未讀取
+summary_reading = 正在讀取...
+summary_clearing = 正在清除...
+summary_no_answer = 沒有回應
+summary_refused = 請求遭拒（{1}）
+summary_not_reached = 無法連線
+summary_no_gateway = 找不到閘道器
+summary_gateway_busy = 閘道器忙碌中
+summary_not_parked = 停車後才能清除
+summary_failed = 失敗
+summary_obd_code = {1} 個 OBD 故障碼
+summary_obd_codes = {1} 個 OBD 故障碼
+summary_code = {1} 個故障碼
+summary_codes = {1} 個故障碼
+summary_cleared = 已清除，沒有故障碼
+summary_no_codes = 沒有故障碼
+
+# The car as a whole
+overall_reading = 正在讀取車輛...
+overall_code_unit = {2} 個控制單元共有 {1} 個故障碼。
+overall_code_units = {2} 個控制單元共有 {1} 個故障碼。
+overall_codes_unit = {2} 個控制單元共有 {1} 個故障碼。
+overall_codes_units = {2} 個控制單元共有 {1} 個故障碼。
+no_fault_codes = 沒有故障碼。
+overall_no_gateway = 無法連線至閘道器。
+overall_no_answer = 所有控制單元都沒有回應。
+not_read_yet = 尚未讀取。
+advice_ignition = 引擎控制單元沒有回應：點火開關是否已開啟？
+advice_head_unit = 透過主機讀取。
+advice_gateway = 透過車輛的閘道器讀取。
+
+# A unit's state in a sentence
+explain_reading = 正在讀取...
+explain_clearing = 正在清除...
+explain_no_answer = 沒有回應：本車可能沒有此控制單元，或點火開關未開啟。
+explain_refused = 控制單元拒絕了請求（代碼 {1}）。
+explain_not_reached = 無法透過主機連線：點火開關是否已開啟？
+explain_no_gateway = NBT Manager 找不到閘道器。
+explain_gateway_busy = 其他診斷設備正在使用車輛的閘道器。
+explain_not_parked = 請先停車，再清除故障碼。
+explain_failed = 請求失敗。
+explain_came_back = 清除後故障碼立即再次出現：這些故障仍然存在。
+explain_cleared = 已清除：沒有任何故障碼。
+explain_code = {1} 個故障碼：選擇即可查看說明。
+explain_codes = {1} 個故障碼：選擇其中一個即可查看說明。
+explain_obd_code = {1} 個 OBD 故障碼：選擇即可查看說明。
+explain_obd_codes = {1} 個 OBD 故障碼：選擇其中一個即可查看說明。
+
+# A code's own page
+details_reading = 正在讀取控制單元儲存的詳細資料...
+seen_255 = 至少出現過 {1} 次。
+seen_once = 出現過 {1} 次。
+seen_times = 出現過 {1} 次。
+seen_between = 首次出現於 {1} km，最近一次於 {2} km。
+seen_at = 出現於 {1} km。
+class_at_once = BMW 建議：請立即送檢。
+class_next_stop = BMW 建議：下次停車時請檢查。
+class_next_service = BMW 建議：下次保養時請檢查。
+likely_cause = 可能原因：{1}
+obd_code = OBD 故障碼 {1}。
+code_type = 類型：{1}。
+network_signal = 來自其他控制單元的訊號遺失或無效。
+network_fault_info = 通訊故障：來自其他控制單元的訊號遺失或無效。
+network_follows = 通常由其他控制單元的故障或電瓶電壓過低引起。
+search_signal = 想知道是哪個訊號，請搜尋「BMW {1} {2}」。
+search_meaning = 想知道確切含義，請搜尋「BMW {1} {2}」。
+search_bmw_code = BMW 專用故障碼，這裡沒有說明：請搜尋「BMW {1} {2}」。
+status_failing = 目前故障中。
+status_confirmed = 已確認：記錄在控制單元的記憶體中。
+status_kept = 目前沒有故障，但先前的紀錄仍保留在記憶體中。
+status_pending = 待確認：已偵測到，尚未確認。
+status_failed_this_drive = 本次行駛期間曾發生故障。
+status_warning_light = 會要求點亮警示燈。
+status_failed_since_clear = 上次清除後曾再發生故障。
+status_not_tested_since_clear = 上次清除後尚未完成檢測。
+status_not_tested_this_drive = 本次行駛期間尚未檢測。
+status_byte = 狀態位元組 {1}。
+search_maker_code = 車廠專用故障碼，這裡沒有說明：請搜尋「BMW {1}」。
+obd_stored = 已儲存：控制單元已確認。
+obd_pending = 待確認：偵測到一次，尚未確認。
+obd_permanent = 永久：清除後仍會保留，直到控制單元確認已修復。
+obd_mil = 通常會點亮引擎故障燈。
+
+# Beside a code in a list
+note_warning_light = 警示燈亮起
+note_warning_light_after = ，警示燈亮起
+note_failed_this_drive = 本次行駛曾故障
+note_failed_this_drive_after = ，本次行駛曾故障
+more_codes = 還有 {1} 個
+maker_code = 車廠專用故障碼
+maker_code_row = 車廠專用故障碼
+likely = 可能原因：{1}
+
+# Clearing a unit's codes
+clear_question = 清除{1}（{2}）的所有故障碼？僅限車輛靜止時操作。
+clear_title = 清除故障碼
+clear_yes = 是，清除
+
+# The phone's page
+read_all = 讀取所有控制單元
+read_chosen = 讀取 {1}/{2} 個控制單元
+units_to_read = 要讀取的控制單元
+units_to_read_info = 「讀取所有控制單元」只會讀取已開啟的控制單元，且至少須保留一個。
+phone_turn_unit = 點選控制單元即可開啟或關閉
+phone_units = 點選控制單元即可查看故障碼
+phone_all_units = 所有控制單元
+phone_clear_them = 清除
+phone_keep_them = 保留
+phone_codes = 點選故障碼即可查看說明
+phone_legend = 故障中：目前正在發生。已儲存：曾發生，目前沒有。待確認：已偵測到，尚未確認。
+phone_clear_unit = 清除{1}故障碼
+phone_state = 狀態：{1}。
+phone_search = 用 Google 搜尋：{1}
+phone_unit_codes = 所有{1}故障碼
+
+# The car's screen
+no_diag = NBT Manager 未提供此應用程式診斷功能：請更新 NBT Manager。
+read_again = 重新讀取
+clear_codes = 清除故障碼
+
+# The kind of fault a code's number tells
+kind_network = 通訊故障
+kind_unit = 控制單元本身（編碼、記憶體、供電）
+kind_air_intake = 進氣（節氣門、空氣流量）
+kind_pedal = 油門踏板
+kind_engine_computer = 引擎控制單元（內部、大氣壓力）
+kind_boost = 進氣與增壓
+kind_cooling = 冷卻（冷卻液溫度）
+kind_temperature = 溫度感知器（進氣、車外）
+kind_fuel = 燃油系統
+kind_mixture = 混合比控制
+kind_exhaust = 排氣（含氧感知器、觸媒轉換器）
+kind_valve_timing = 氣門正時（VANOS、Valvetronic、凸輪軸）
+kind_ignition = 點火與失火
+kind_cylinder = 單一汽缸的噴油與點火
+kind_crankshaft = 曲軸感知器
+kind_tank_venting = 油箱通風
+kind_speed_signal = 車速訊號
+kind_immobiliser = 晶片防盜與編碼
+kind_power_supply = 點火開關供電
+kind_engine_off_timer = 熄火計時器
+kind_gear_sensors = 檔位與離合器感知器
+kind_wheel_speed = 輪速感知器
+kind_oil = 機油（壓力、油位、溫度）
+kind_thermostat = 節溫器
+kind_idle = 怠速
+kind_engine_computer_temperature = 引擎控制單元溫度

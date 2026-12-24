@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Stage exactly the seven Manager languages for a signed package."""
+"""Stage exactly the fault title languages for a signed package."""
 import argparse
 from pathlib import Path
 import shutil

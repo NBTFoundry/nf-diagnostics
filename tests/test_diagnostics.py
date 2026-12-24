@@ -324,7 +324,10 @@ class FaultCodesTest(unittest.TestCase):
 
     def test_all_ui_and_fault_details_follow_the_manager_language(self):
         samples = {"en": "Charging pressure", "de": "Ladedruckregelung", "fr": "Régulation",
-                   "it": "Regolazione", "es": "Regulación", "zh": "增压", "ja": "チャージ圧"}
+                   "it": "Regolazione", "es": "Regulación", "zh": "增压", "ja": "チャージ圧",
+                   "cs": "Regulace plnicího tlaku", "pl": "Regulacja ciśnienia doładowania",
+                   "pt": "Regulação da pressão turbo", "ru": "регулирование давления наддува",
+                   "ko": "과급압력 제어", "zh-TW": "Charging pressure"}
         for language in samples:
             with self.subTest(language=language):
                 ui = catalog(language)
@@ -333,7 +336,8 @@ class FaultCodesTest(unittest.TestCase):
                 (self.tmp / "page").write_text("")
                 app = self.launch("show,diag,companion", {10: self.diag_app.fileno(),
                                   11: self.page_fd}, language=language)
-                app.wait("fault titles: " + language + ", English available")
+                titles = "en" if language == "zh-TW" else language  # Taiwan's titles are English
+                app.wait("fault titles: " + titles + ", English available")
                 app.wait("ready, 1280x480")
                 self.wait_page(ui["not_read_yet"])
                 self.assertIn(ui["read_all"], self.page())

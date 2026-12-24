@@ -27,7 +27,7 @@ next to this repository:
 | --- | --- |
 | The Makefile and builds | `port-build` |
 | Controls: iDrive controller, gamepads, keyboard | `port-controls` |
-| Screens, texts in seven languages, the phone page | `port-ui` |
+| Screens, texts in every language, the phone page | `port-ui` |
 | Tests without a car | `port-tests` |
 | The package (`release/package.args`) | `port-package` |
 | Licences and `legal/NOTICE.txt` | `port-licence` |

@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Diagnostika
+
+# The control units' roles
+role_engine = motor
+role_second_engine = motor 2
+role_gearbox = převodovka
+role_transfer_case = rozdělovací převodovka
+role_stability = stabilizace
+role_airbags = airbagy
+role_steering = řízení
+role_body = karoserie
+role_tailgate = páté dveře
+
+# A code's state
+state_active = aktivní
+state_stored = uložený
+state_pending = nepotvrzený
+state_permanent = trvalý
+
+# A unit's state in a few words (lists)
+summary_not_read = nenačteno
+summary_reading = načítání...
+summary_clearing = mazání...
+summary_no_answer = bez odpovědi
+summary_refused = odmítnuto ({1})
+summary_not_reached = nedostupná
+summary_no_gateway = bez brány
+summary_gateway_busy = brána obsazená
+summary_not_parked = pro vymazání zastavte
+summary_failed = nezdařilo se
+summary_obd_code = {1} kód OBD
+summary_obd_codes = kódy OBD: {1}
+summary_code = {1} kód
+summary_codes = kódy: {1}
+summary_cleared = vymazáno, bez kódů
+summary_no_codes = bez kódů
+
+# The car as a whole
+overall_reading = Načítání dat z auta...
+overall_code_unit = {1} chybový kód v {2} řídicí jednotce.
+overall_code_units = {1} chybový kód v {2} řídicích jednotkách.
+overall_codes_unit = Počet chybových kódů: {1}, v {2} řídicí jednotce.
+overall_codes_units = Počet chybových kódů: {1}, v {2} řídicích jednotkách.
+no_fault_codes = Žádné chybové kódy.
+overall_no_gateway = Brána není dostupná.
+overall_no_answer = Žádná řídicí jednotka neodpověděla.
+not_read_yet = Zatím nenačteno.
+advice_ignition = Řídicí jednotka motoru neodpovídá: je zapnuté zapalování?
+advice_head_unit = Načteno přes hlavní jednotku.
+advice_gateway = Načteno přes bránu auta.
+
+# A unit's state in a sentence
+explain_reading = Načítání...
+explain_clearing = Mazání...
+explain_no_answer = Bez odpovědi: auto tuto jednotku nemá, nebo je vypnuté zapalování.
+explain_refused = Řídicí jednotka požadavek odmítla (kód {1}).
+explain_not_reached = Přes hlavní jednotku nedostupná: je zapnuté zapalování?
+explain_no_gateway = NBT Manager nenašel žádnou bránu.
+explain_gateway_busy = Bránu auta používá jiný diagnostický přístroj.
+explain_not_parked = Zastavte a pak kódy vymažte.
+explain_failed = Požadavek se nezdařil.
+explain_came_back = Vymazáno, ale kódy se hned vrátily: závady trvají.
+explain_cleared = Vymazáno: žádné chybové kódy.
+explain_code = {1} chybový kód: vyberte ho a zjistíte, co znamená.
+explain_codes = Chybové kódy: {1}. Vyberte některý a zjistíte, co znamená.
+explain_obd_code = {1} chybový kód OBD: vyberte ho a zjistíte, co znamená.
+explain_obd_codes = Chybové kódy OBD: {1}. Vyberte některý a zjistíte, co znamená.
+
+# A code's own page
+details_reading = Načítání uložených podrobností...
+seen_255 = Počet výskytů: {1} nebo více.
+seen_once = Počet výskytů: {1}.
+seen_times = Počet výskytů: {1}.
+seen_between = Poprvé při {1} km, naposledy při {2} km.
+seen_at = Výskyt při {1} km.
+class_at_once = BMW: nechte ihned zkontrolovat.
+class_next_stop = BMW: nechte zkontrolovat při nejbližší zastávce.
+class_next_service = BMW: nechte zkontrolovat při příštím servisu.
+likely_cause = Pravděpodobná příčina: {1}
+obd_code = Kód OBD {1}.
+code_type = Typ: {1}.
+network_signal = Signál z jiné řídicí jednotky chyběl nebo byl neplatný.
+network_fault_info = Chyba komunikace: signál z jiné řídicí jednotky chyběl nebo byl neplatný.
+network_follows = Často následek jiné závady nebo nízkého napětí baterie.
+search_signal = Přesný signál: vyhledejte „BMW {1} {2}“.
+search_meaning = Přesný význam: vyhledejte „BMW {1} {2}“.
+search_bmw_code = Kód BMW bez popisu: vyhledejte „BMW {1} {2}“.
+status_failing = Závada právě trvá.
+status_confirmed = Potvrzeno: uloženo v paměti řídicí jednotky.
+status_kept = Závada teď netrvá, ale zůstává uložená v paměti.
+status_pending = Nepotvrzeno: závada zjištěna, zatím bez potvrzení.
+status_failed_this_drive = Závada se objevila už dříve během této jízdy.
+status_warning_light = Rozsvěcí kontrolku.
+status_failed_since_clear = Závada se od posledního vymazání kódů objevila.
+status_not_tested_since_clear = Od posledního vymazání kódů neproběhla celá kontrola.
+status_not_tested_this_drive = Během této jízdy zatím nezkontrolováno.
+status_byte = Stavový bajt {1}.
+search_maker_code = Kód výrobce bez popisu: vyhledejte „BMW {1}“.
+obd_stored = Uložený: potvrzený řídicí jednotkou.
+obd_pending = Nepotvrzený: zjištěn jednou, zatím bez potvrzení.
+obd_permanent = Trvalý: vymazat nejde, zmizí, až jednotka ověří opravu.
+obd_mil = Obvykle rozsvítí kontrolku motoru.
+
+# Beside a code in a list
+note_warning_light = svítí kontrolka
+note_warning_light_after = , svítí kontrolka
+note_failed_this_drive = objevil se při této jízdě
+note_failed_this_drive_after = , objevil se při této jízdě
+more_codes = a další: {1}
+maker_code = kód výrobce
+maker_code_row = kód výrobce
+likely = Pravděpodobně: {1}
+
+# Clearing a unit's codes
+clear_question = Vymazat všechny chybové kódy: {1} ({2})? Jen když auto stojí.
+clear_title = Vymazat chybové kódy
+clear_yes = Ano, vymazat
+
+# The phone's page
+read_all = Načíst všechny řídicí jednotky
+read_chosen = Načíst řídicí jednotky ({1} z {2})
+units_to_read = Řídicí jednotky k načtení
+units_to_read_info = Načtou se jen zapnuté jednotky. Jedna zůstane vždy zapnutá.
+phone_turn_unit = Klepnutím jednotku zapnete nebo vypnete
+phone_units = Klepnutím na jednotku zobrazíte její kódy
+phone_all_units = Všechny řídicí jednotky
+phone_clear_them = Vymazat
+phone_keep_them = Ponechat
+phone_codes = Klepnutím na kód zjistíte, co znamená
+phone_legend = aktivní: závada trvá. uložený: dříve ano, teď ne. nepotvrzený: zjištěn, čeká na potvrzení.
+phone_clear_unit = Vymazat kódy: {1}
+phone_state = Stav: {1}.
+phone_search = Hledat na Googlu: {1}
+phone_unit_codes = Všechny kódy: {1}
+
+# The car's screen
+no_diag = Diagnostika není dostupná: aktualizujte NBT Manager.
+read_again = Načíst znovu
+clear_codes = Vymazat kódy
+
+# The kind of fault a code's number tells
+kind_network = chyba komunikace
+kind_unit = samotná řídicí jednotka (kódování, paměť, napájení)
+kind_air_intake = sání (škrticí klapka, hmotnost vzduchu)
+kind_pedal = plynový pedál
+kind_engine_computer = řídicí jednotka motoru (vnitřní závada, tlak okolí)
+kind_boost = sání a plnicí tlak
+kind_cooling = chlazení (teplota chladicí kapaliny)
+kind_temperature = snímače teploty (nasávaný a venkovní vzduch)
+kind_fuel = palivová soustava
+kind_mixture = regulace směsi
+kind_exhaust = výfuk (lambda sondy, katalyzátor)
+kind_valve_timing = časování ventilů (VANOS, Valvetronic, vačkové hřídele)
+kind_ignition = zapalování a vynechávání zážehů
+kind_cylinder = vstřikování a zapalování jednoho válce
+kind_crankshaft = snímač klikového hřídele
+kind_tank_venting = odvětrání palivové nádrže
+kind_speed_signal = signál rychlosti vozidla
+kind_immobiliser = imobilizér a kódování
+kind_power_supply = napájení po zapnutí zapalování
+kind_engine_off_timer = časovač doby vypnutí motoru
+kind_gear_sensors = snímače řazení a spojky
+kind_wheel_speed = snímače otáček kol
+kind_oil = motorový olej (tlak, hladina, teplota)
+kind_thermostat = termostat
+kind_idle = volnoběžné otáčky
+kind_engine_computer_temperature = teplota řídicí jednotky motoru

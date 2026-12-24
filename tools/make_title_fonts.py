@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Generates the fault titles' fonts (src/fault_fonts): every character of
-the seven title databases (data/fault_text/assets) beyond ASCII, at the
+the title databases (data/fault_text/assets) beyond ASCII, at the
 sizes of the UI kit's line font (14 px, and 28 px on the car's panel), where
 the titles appear. They are fallbacks after the kit's fonts (src/fault_fonts.cpp):
 the screen's own texts take the application's font set (make text).
 
     tools/make_title_fonts.py --cjk /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
 
-Uses Pillow and fontTools; NotoSansCJK-Regular.ttc (SIL OFL 1.1). SC and JP
-use their native Noto forms, the Latin languages' rarer characters JP's.
+Uses Pillow and fontTools; NotoSansCJK-Regular.ttc (SIL OFL 1.1). SC, JP and
+KR use their native Noto forms, the Latin languages' (and Russian's) rarer
+characters JP's.
 """
 import argparse
 import hashlib
@@ -23,7 +24,12 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src/fault_fonts"
 SIZES = (14, 28)
-LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja")
+LANGUAGES = ("en", "de", "fr", "it", "es", "zh-cn", "ja", "cs", "pl", "pt", "ru", "ko")
+FACES = {"zh-cn": "sc", "ja": "jp", "ko": "kr"}  # the others: latin
+# What the kit's Latin fonts hold (docs/ui.md of the SDK) and Noto Sans CJK
+# mostly lacks: Latin Extended-A and the Russian alphabet.
+KIT = {chr(c) for c in (*range(0x100, 0x180), 0x401, *range(0x410, 0x450), 0x451)}
+FAMILIES = {"sc": "Noto Sans CJK SC", "kr": "Noto Sans CJK KR"}  # the others: JP
 
 class Source:
     """One face: its tables (fontTools) and its outlines at a size (Pillow)."""
@@ -145,7 +151,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cjk", type=Path, required=True)
     args = parser.parse_args()
-    needs = {"latin": set(), "sc": set(), "jp": set()}
+    needs = {"latin": set(), "sc": set(), "jp": set(), "kr": set()}
     with tempfile.TemporaryDirectory() as tmp:
         for language in LANGUAGES:
             raw = subprocess.check_output(["zstd", "-dq", "-c", str(ROOT / "data/fault_text/assets" / (language + ".sqlite.zst"))])
@@ -153,14 +159,14 @@ def main():
             path.write_bytes(raw)
             with sqlite3.connect(path) as db:
                 chars = {c for (title,) in db.execute("SELECT title FROM fault") for c in title
-                         if ord(c) > 126 and ord(c) != 0xB0 and ord(c) != 0x2022}
-            needs["sc" if language == "zh-cn" else "jp" if language == "ja" else "latin"].update(chars)
-    needs["sc"].update(needs["latin"])
-    needs["jp"].update(needs["latin"])
+                         if ord(c) > 126 and ord(c) != 0xB0 and ord(c) != 0x2022 and c not in KIT}
+            needs[FACES.get(language, "latin")].update(chars)
+    for face in FACES.values():
+        needs[face].update(needs["latin"])
     OUT.mkdir(exist_ok=True)
     manifest = {"source_sha256": hashlib.sha256(args.cjk.read_bytes()).hexdigest(), "characters": {}}
     for face, chars in needs.items():
-        font = Source(args.cjk, "Noto Sans CJK SC" if face == "sc" else "Noto Sans CJK JP")
+        font = Source(args.cjk, FAMILIES.get(face, "Noto Sans CJK JP"))
         missing = {c for c in chars if ord(c) not in font.cmap}
         if missing:
             raise SystemExit("Noto lacks: " + repr(sorted(missing)))

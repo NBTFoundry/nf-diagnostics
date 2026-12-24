@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Texts in NBT Manager's seven languages: the catalog in text/ (src/text.hpp,
+/* Texts in NBT Manager's languages: the catalog in text/ (src/text.hpp,
  * the SDK's tools/ui_text.py) and how this application fills them. */
 #ifndef NF_DIAGNOSTICS_I18N_HPP
 #define NF_DIAGNOSTICS_I18N_HPP

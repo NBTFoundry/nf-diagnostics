@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: MPL-2.0
+# Diagnostics' texts, pl (en.txt defines the keys).
+title = Diagnostyka
+
+# The control units' roles
+role_engine = silnik
+role_second_engine = silnik 2
+role_gearbox = skrzynia biegów
+role_transfer_case = skrzynia rozdzielcza
+role_stability = stabilizacja toru jazdy
+role_airbags = poduszki powietrzne
+role_steering = układ kierowniczy
+role_body = nadwozie
+role_tailgate = klapa bagażnika
+
+# A code's state
+state_active = aktywny
+state_stored = zapisany
+state_pending = oczekujący
+state_permanent = trwały
+
+# A unit's state in a few words (lists)
+summary_not_read = nieodczytany
+summary_reading = odczyt...
+summary_clearing = kasowanie...
+summary_no_answer = brak odpowiedzi
+summary_refused = odmowa ({1})
+summary_not_reached = brak połączenia
+summary_no_gateway = brak gatewaya
+summary_gateway_busy = gateway zajęty
+summary_not_parked = zatrzymaj się, aby skasować
+summary_failed = nie powiodło się
+summary_obd_code = Kody OBD: {1}
+summary_obd_codes = Kody OBD: {1}
+summary_code = Kody: {1}
+summary_codes = Kody: {1}
+summary_cleared = skasowano, brak kodów
+summary_no_codes = brak kodów
+
+# The car as a whole
+overall_reading = Odczyt danych z samochodu...
+overall_code_unit = Kody usterek: {1}, sterowniki: {2}.
+overall_code_units = Kody usterek: {1}, sterowniki: {2}.
+overall_codes_unit = Kody usterek: {1}, sterowniki: {2}.
+overall_codes_units = Kody usterek: {1}, sterowniki: {2}.
+no_fault_codes = Brak kodów usterek.
+overall_no_gateway = Brak połączenia z gatewayem.
+overall_no_answer = Żaden sterownik nie odpowiedział.
+not_read_yet = Jeszcze nie odczytano.
+advice_ignition = Sterownik silnika nie odpowiada: czy zapłon jest włączony?
+advice_head_unit = Odczytano przez jednostkę główną.
+advice_gateway = Odczytano przez gateway samochodu.
+
+# A unit's state in a sentence
+explain_reading = Odczyt...
+explain_clearing = Kasowanie...
+explain_no_answer = Brak odpowiedzi: brak tego sterownika lub wyłączony zapłon.
+explain_refused = Sterownik odrzucił zapytanie (kod {1}).
+explain_not_reached = Brak połączenia przez jednostkę główną: czy zapłon jest włączony?
+explain_no_gateway = NBT Manager nie połączył się z gatewayem.
+explain_gateway_busy = Gateway samochodu zajmuje inny tester.
+explain_not_parked = Zatrzymaj samochód, potem skasuj kody.
+explain_failed = Zapytanie nie powiodło się.
+explain_came_back = Skasowano, ale kody od razu wróciły: te usterki nadal występują.
+explain_cleared = Skasowano: brak kodów usterek.
+explain_code = Kody usterek: {1}. Wybierz kod, aby zobaczyć opis.
+explain_codes = Kody usterek: {1}. Wybierz kod, aby zobaczyć opis.
+explain_obd_code = Kody usterek OBD: {1}. Wybierz kod, aby zobaczyć opis.
+explain_obd_codes = Kody usterek OBD: {1}. Wybierz kod, aby zobaczyć opis.
+
+# A code's own page
+details_reading = Odczyt danych zapisanych w sterowniku...
+seen_255 = Liczba wystąpień: co najmniej {1}.
+seen_once = Liczba wystąpień: {1}.
+seen_times = Liczba wystąpień: {1}.
+seen_between = Pierwszy raz przy {1} km, ostatnio przy {2} km.
+seen_at = Wystąpił przy {1} km.
+class_at_once = BMW: sprawdź niezwłocznie w serwisie.
+class_next_stop = BMW: sprawdź przy najbliższym postoju.
+class_next_service = BMW: sprawdź przy najbliższym przeglądzie.
+likely_cause = Prawdopodobna przyczyna: {1}
+obd_code = Kod OBD {1}.
+code_type = Rodzaj: {1}.
+network_signal = Brak sygnału z innego sterownika lub sygnał nieprawidłowy.
+network_fault_info = Błąd komunikacji: brak sygnału z innego sterownika lub sygnał nieprawidłowy.
+network_follows = Często skutek usterki innego sterownika lub słabego akumulatora.
+search_signal = Dokładny sygnał: wyszukaj „BMW {1} {2}”.
+search_meaning = Dokładne znaczenie: wyszukaj „BMW {1} {2}”.
+search_bmw_code = Kod BMW bez opisu: wyszukaj „BMW {1} {2}”.
+status_failing = Usterka występuje teraz.
+status_confirmed = Potwierdzony: zapisany w pamięci sterownika.
+status_kept = Teraz nie występuje, ale pozostaje w pamięci.
+status_pending = Oczekujący: wykryty, jeszcze niepotwierdzony.
+status_failed_this_drive = Usterka wystąpiła już podczas tej jazdy.
+status_warning_light = Włącza kontrolkę ostrzegawczą.
+status_failed_since_clear = Usterka wystąpiła od ostatniego kasowania kodów.
+status_not_tested_since_clear = Nie w pełni sprawdzony od ostatniego kasowania kodów.
+status_not_tested_this_drive = Jeszcze niesprawdzony podczas tej jazdy.
+status_byte = Bajt stanu {1}.
+search_maker_code = Kod producenta bez opisu: wyszukaj „BMW {1}”.
+obd_stored = Zapisany: potwierdzony przez sterownik.
+obd_pending = Oczekujący: wykryty raz, jeszcze niepotwierdzony.
+obd_permanent = Trwały: kasowanie go nie usuwa, zniknie po wykryciu naprawy.
+obd_mil = Zwykle włącza kontrolkę silnika.
+
+# Beside a code in a list
+note_warning_light = kontrolka włączona
+note_warning_light_after = , kontrolka włączona
+note_failed_this_drive = wystąpił podczas tej jazdy
+note_failed_this_drive_after = , wystąpił podczas tej jazdy
+more_codes = i jeszcze {1}
+maker_code = kod producenta
+maker_code_row = kod producenta
+likely = Prawdopodobnie: {1}
+
+# Clearing a unit's codes
+clear_question = Skasować wszystkie kody usterek: {1} ({2})? Tylko na postoju.
+clear_title = Kasowanie kodów usterek
+clear_yes = Tak, skasuj
+
+# The phone's page
+read_all = Odczytaj wszystkie sterowniki
+read_chosen = Odczytaj sterowniki: {1} z {2}
+units_to_read = Sterowniki do odczytu
+units_to_read_info = „Odczytaj wszystkie” obejmuje włączone sterowniki. Jeden zawsze pozostaje włączony.
+phone_turn_unit = Dotknij sterownika, aby go włączyć lub wyłączyć
+phone_units = Dotknij sterownika, aby zobaczyć jego kody
+phone_all_units = Wszystkie sterowniki
+phone_clear_them = Skasuj
+phone_keep_them = Zostaw
+phone_codes = Dotknij kodu, aby zobaczyć opis
+phone_legend = aktywny: występuje teraz. zapisany: wystąpił wcześniej. oczekujący: jeszcze niepotwierdzony.
+phone_clear_unit = Skasuj kody: {1}
+phone_state = Stan: {1}.
+phone_search = Szukaj w Google: {1}
+phone_unit_codes = Wszystkie kody: {1}
+
+# The car's screen
+no_diag = Diagnostyka jest niedostępna: zaktualizuj NBT Manager.
+read_again = Odczytaj ponownie
+clear_codes = Skasuj kody
+
+# The kind of fault a code's number tells
+kind_network = błąd komunikacji
+kind_unit = sam sterownik (kodowanie, pamięć, zasilanie)
+kind_air_intake = układ dolotowy (przepustnica, masa powietrza)
+kind_pedal = pedał gazu
+kind_engine_computer = sterownik silnika (wewnętrzny, ciśnienie otoczenia)
+kind_boost = układ dolotowy i doładowanie
+kind_cooling = chłodzenie (temperatura płynu)
+kind_temperature = czujniki temperatury (powietrze zasysane i zewnętrzne)
+kind_fuel = układ paliwowy
+kind_mixture = regulacja składu mieszanki
+kind_exhaust = układ wydechowy (sondy lambda, katalizator)
+kind_valve_timing = rozrząd (VANOS, Valvetronic, wałki rozrządu)
+kind_ignition = zapłon i wypadanie zapłonów
+kind_cylinder = wtrysk i zapłon jednego cylindra
+kind_crankshaft = czujnik położenia wału korbowego
+kind_tank_venting = odpowietrzanie zbiornika paliwa
+kind_speed_signal = sygnał prędkości pojazdu
+kind_immobiliser = immobilizer i kodowanie
+kind_power_supply = zasilanie po włączeniu zapłonu (zacisk 15)
+kind_engine_off_timer = licznik czasu postoju silnika
+kind_gear_sensors = czujniki biegów i sprzęgła
+kind_wheel_speed = czujniki prędkości kół
+kind_oil = olej silnikowy (ciśnienie, poziom, temperatura)
+kind_thermostat = termostat
+kind_idle = obroty biegu jałowego
+kind_engine_computer_temperature = temperatura sterownika silnika

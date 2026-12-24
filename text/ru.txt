@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: MPL-2.0
+title = Диагностика
+
+# The control units' roles
+role_engine = двигатель
+role_second_engine = двигатель 2
+role_gearbox = коробка передач
+role_transfer_case = раздатка
+role_stability = стабилизация
+role_airbags = подушки безопасности
+role_steering = рулевое управление
+role_body = кузов
+role_tailgate = багажник
+
+# A code's state
+state_active = активный
+state_stored = сохранённый
+state_pending = ожидающий
+state_permanent = постоянный
+
+# A unit's state in a few words (lists)
+summary_not_read = не считан
+summary_reading = чтение...
+summary_clearing = сброс...
+summary_no_answer = не отвечает
+summary_refused = отказ ({1})
+summary_not_reached = нет связи
+summary_no_gateway = нет шлюза
+summary_gateway_busy = шлюз занят
+summary_not_parked = остановитесь для сброса
+summary_failed = ошибка
+summary_obd_code = {1} код OBD
+summary_obd_codes = кодов OBD: {1}
+summary_code = {1} код
+summary_codes = кодов: {1}
+summary_cleared = сброшено, кодов нет
+summary_no_codes = кодов нет
+
+# The car as a whole
+overall_reading = Чтение кодов автомобиля...
+overall_code_unit = {1} код ошибки в {2} блоке.
+overall_code_units = Кодов ошибок: {1}, блоков: {2}.
+overall_codes_unit = Кодов ошибок: {1}, все в {2} блоке.
+overall_codes_units = Кодов ошибок: {1}, блоков: {2}.
+no_fault_codes = Кодов ошибок нет.
+overall_no_gateway = Шлюз автомобиля не найден.
+overall_no_answer = Ни один блок не ответил.
+not_read_yet = Коды ещё не считаны.
+advice_ignition = Блок двигателя не отвечает: зажигание включено?
+advice_head_unit = Считано через головное устройство.
+advice_gateway = Считано через шлюз автомобиля.
+
+# A unit's state in a sentence
+explain_reading = Чтение...
+explain_clearing = Сброс...
+explain_no_answer = Нет ответа: такого блока нет или выключено зажигание.
+explain_refused = Блок отклонил запрос (код {1}).
+explain_not_reached = Нет связи через головное устройство: зажигание включено?
+explain_no_gateway = NBT Manager не нашёл шлюз автомобиля.
+explain_gateway_busy = Шлюз занят другим диагностическим прибором.
+explain_not_parked = Остановите автомобиль, затем сбросьте коды.
+explain_failed = Не удалось выполнить запрос.
+explain_came_back = Коды сразу появились снова: неисправности не устранены.
+explain_cleared = Сброшено: кодов ошибок больше нет.
+explain_code = {1} код ошибки: выберите его, чтобы узнать больше.
+explain_codes = Кодов ошибок: {1}. Выберите код, чтобы узнать больше.
+explain_obd_code = {1} код ошибки OBD: выберите его, чтобы узнать больше.
+explain_obd_codes = Кодов ошибок OBD: {1}. Выберите код, чтобы узнать больше.
+
+# A code's own page
+details_reading = Чтение данных об ошибке...
+seen_255 = Ошибка возникала {1} раз или больше.
+seen_once = Ошибка возникала {1} раз.
+seen_times = Сколько раз возникала ошибка: {1}.
+seen_between = Впервые на {1} км, в последний раз на {2} км.
+seen_at = Ошибка возникла на пробеге {1} км.
+class_at_once = BMW: проверьте в сервисе немедленно.
+class_next_stop = BMW: проверьте при ближайшей остановке.
+class_next_service = BMW: проверьте на ближайшем ТО.
+likely_cause = Вероятная причина: {1}
+obd_code = Код OBD {1}.
+code_type = Тип: {1}.
+network_signal = Сигнал другого блока не поступил или неверен.
+network_fault_info = Ошибка связи: сигнал другого блока не поступил или неверен.
+network_follows = Часто из-за ошибки в другом блоке или разряженной батареи.
+search_signal = Какой именно сигнал: ищите «BMW {1} {2}».
+search_meaning = Точное значение: ищите «BMW {1} {2}».
+search_bmw_code = Код BMW, описания здесь нет: ищите «BMW {1} {2}».
+status_failing = Неисправность есть сейчас.
+status_confirmed = Подтверждён: сохранён в памяти блока.
+status_kept = Сейчас неисправности нет, но код остался в памяти.
+status_pending = Ожидающий: замечен, но ещё не подтверждён.
+status_failed_this_drive = Неисправность уже была в этой поездке.
+status_warning_light = Включает контрольную лампу.
+status_failed_since_clear = Ошибка возникала после последнего сброса кодов.
+status_not_tested_since_clear = После последнего сброса проверка ещё не завершена.
+status_not_tested_this_drive = В этой поездке ещё не проверялось.
+status_byte = Байт состояния {1}.
+search_maker_code = Код производителя, описания здесь нет: ищите «BMW {1}».
+obd_stored = Сохранённый: подтверждён блоком.
+obd_pending = Ожидающий: замечен один раз, ещё не подтверждён.
+obd_permanent = Постоянный: исчезнет, когда блок убедится в ремонте.
+obd_mil = Обычно включает лампу Check Engine.
+
+# Beside a code in a list
+note_warning_light = горит лампа
+note_warning_light_after = , горит лампа
+note_failed_this_drive = был в этой поездке
+note_failed_this_drive_after = , был в этой поездке
+more_codes = и ещё {1}
+maker_code = код производителя автомобиля
+maker_code_row = код производителя
+likely = Вероятно: {1}
+
+# Clearing a unit's codes
+clear_question = Сбросить все коды {1} ({2})? Только на стоянке.
+clear_title = Сброс кодов ошибок
+clear_yes = Да, сбросить
+
+# The phone's page
+read_all = Считать все блоки
+read_chosen = Считать блоки: {1} из {2}
+units_to_read = Какие блоки считывать
+units_to_read_info = Считываются только включённые блоки. Один всегда включён.
+phone_turn_unit = Коснитесь блока, чтобы включить или выключить его
+phone_units = Коснитесь блока, чтобы увидеть его коды
+phone_all_units = Все блоки
+phone_clear_them = Сбросить
+phone_keep_them = Оставить
+phone_codes = Коснитесь кода, чтобы узнать, что он значит
+phone_legend = активный: сейчас. сохранённый: раньше. ожидающий: не подтверждён.
+phone_clear_unit = Сбросить коды {1}
+phone_state = Состояние: {1}.
+phone_search = Искать в Google: {1}
+phone_unit_codes = Все коды {1}
+
+# The car's screen
+no_diag = Диагностика недоступна: обновите NBT Manager.
+read_again = Считать снова
+clear_codes = Сбросить коды
+
+# The kind of fault a code's number tells
+kind_network = ошибка связи
+kind_unit = сам блок (кодирование, память, питание)
+kind_air_intake = впуск (дроссель, расход воздуха)
+kind_pedal = педаль газа
+kind_engine_computer = блок двигателя (сам блок, атмосферное давление)
+kind_boost = впуск и наддув
+kind_cooling = охлаждение (температура жидкости)
+kind_temperature = датчики температуры (впуск, наружный воздух)
+kind_fuel = топливная система
+kind_mixture = состав смеси
+kind_exhaust = выпуск (лямбда-зонды, катализатор)
+kind_valve_timing = фазы газораспределения (VANOS, Valvetronic, распредвалы)
+kind_ignition = зажигание и пропуски воспламенения
+kind_cylinder = впрыск и зажигание одного цилиндра
+kind_crankshaft = датчик коленвала
+kind_tank_venting = вентиляция топливного бака
+kind_speed_signal = сигнал скорости автомобиля
+kind_immobiliser = иммобилайзер и кодирование
+kind_power_supply = питание при включённом зажигании
+kind_engine_off_timer = таймер стоянки двигателя
+kind_gear_sensors = датчики передач и сцепления
+kind_wheel_speed = датчики скорости колёс
+kind_oil = моторное масло (давление, уровень, температура)
+kind_thermostat = термостат
+kind_idle = холостой ход
+kind_engine_computer_temperature = температура блока двигателя
