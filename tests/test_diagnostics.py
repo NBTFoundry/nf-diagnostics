@@ -277,7 +277,14 @@ class FaultCodesTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def page(self):
-        return (self.tmp / "page").read_text()
+        """The page, as NBT Manager's worker reads it: until two reads agree. The
+        application rewrites it in place, so one read may catch it halfway."""
+        last = None
+        while True:
+            now = (self.tmp / "page").read_bytes()
+            if now == last:
+                return now.decode()
+            last = now
 
     def tap(self, widget, value=""):
         """The phone's tap, as NBT Manager's worker writes it."""
