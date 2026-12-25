@@ -85,6 +85,7 @@ Tap a row to open a unit or choose an action; drag up or down to move through a 
 | Choose | Push | Return |
 | Back, and out from the list | BACK | Backspace |
 | Quit from anywhere | BACK, long hold | Escape |
+| Your iDrive favourite (NBT EVO, NBT Manager 0.57) | Number keys 1-8 | - |
 
 **Phone:** NBT Manager app › Car › Diagnostics › Phone page: Read all
 units; tap a unit for its codes and Clear (asked twice); tap a code for its
