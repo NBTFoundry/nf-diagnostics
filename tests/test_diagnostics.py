@@ -827,7 +827,7 @@ class PackageTest(unittest.TestCase):
         self.assertIn("app=diagnostics\n", out)
         self.assertIn("bridge=1.26\n", out)
         self.assertIn("bridge-uses=show,controller,runner\n", out)
-        self.assertIn("bridge-optional=status,live-settings,diag,companion,touch\n", out)
+        self.assertIn("bridge-optional=status,live-settings,diag,companion,touch,number-keys\n", out)
         self.assertIn("bridge-diag=01:codes+clear,0d:codes+clear,12:codes+clear,13:codes+clear,"
                       "18:codes+clear,19:codes+clear,29:codes+clear,30:codes+clear,40:codes+clear,"
                       "63:read\n", out)

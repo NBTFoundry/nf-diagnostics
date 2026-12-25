@@ -16,7 +16,7 @@ nbt_6.5_armv7
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,live-settings,diag,companion,touch
+status,live-settings,diag,companion,touch,number-keys
 # Airbags, tailgate, DME, second DME, gearbox, transfer case, DSC, steering,
 # body (src/units.cpp), then the head unit's parts list, read and logged once
 # (src/scanner.cpp); in ascending order. Ten rules need bridge 1.20.
