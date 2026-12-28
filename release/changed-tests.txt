@@ -1,3 +1,4 @@
 # What a release meant to change, for ../sdk/tools/previous_tests.py:
 # <last release's tag> tests/<file>: <reason>
 v0.16.0 tests/test_diagnostics.py: the package also declares number-keys; every other check in it is unchanged
+v0.17.0 tests/test_diagnostics.py: the fault titles are read after ready, so their log line follows "ready" where it came before; every other check in it is unchanged

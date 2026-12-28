@@ -85,7 +85,6 @@ int main(int argc, char** argv) {
   if (started != 0) return started;
   nbt::app::log_install_crash_handlers();
   apply_settings(lifecycle);
-  diagnostics::fault_text_open(lifecycle.assets_dir(), lifecycle.language());
 
   // The window on a user launch; a health check (after an install or an
   // update) only draws, off screen, at the panel's size, and asks the car
@@ -121,6 +120,7 @@ int main(int argc, char** argv) {
   Screen screen(results, &details, &chosen);
   nbt::ui::Page page;
   const bool available = !user || scanner.available();
+  bool titles_asked = false;
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
     window.poll(now);
@@ -189,18 +189,31 @@ int main(int argc, char** argv) {
 
     screen.fill(page, version, available, busy);
     window.show(page, now);
+    // The fault titles only now, ready sent and the first page shown, and on
+    // a thread of their own: unpacking them (tens of megabytes) before ready
+    // cost a busy head unit the 5 s NBT Manager gives a start (cars, 0.15.0).
+    // No page needs them before a unit was read; a code read before they are
+    // there shows "Loading" for its title until then.
+    if (!titles_asked) {
+      titles_asked = true;
+      diagnostics::fault_text_start(lifecycle.assets_dir(), lifecycle.language());
+    }
     // The scanner's thread changes the results: look again soon while it
-    // works, and for the phone's taps while it shows the page.
-    window.wait(busy ? 50 : phone.available() ? 100 : 1000);
+    // works, while the fault titles are read (the codes shown get theirs),
+    // and for the phone's taps while it shows the page.
+    const bool loading = diagnostics::fault_text_loading();
+    window.wait(busy ? 50 : loading || phone.available() ? 100 : 1000);
   }
 
   nbt::app::log_stage("closing");
   lifecycle.send_ready();
+  diagnostics::fault_text_cancel();  // titles still read end at their next step
   const bool scanner_stopped = scanner.stop(1200);
   window.close();
-  diagnostics::fault_text_close();
-  if (!scanner_stopped) {
-    nbt::app::log_info("scanner: still busy while closing; finishing exit");
+  const bool titles_closed = diagnostics::fault_text_close(800);
+  if (!scanner_stopped || !titles_closed) {
+    nbt::app::log_info("%s: still busy while closing; finishing exit",
+                       scanner_stopped ? "fault titles" : "scanner");
     lifecycle.close_fds();
     fflush(NULL);
     _exit(0);

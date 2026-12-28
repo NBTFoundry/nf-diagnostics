@@ -63,9 +63,11 @@ ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
 font_objs = $(patsubst %.c,$(OBJ_DIR)/$(1)/%.o,$(FONT_SRC))
 
+# NF_DIAGNOSTICS_TESTING: what only the tests ask of the desktop builds
+# (NBT_TEST_FAULT_TITLES_HOLD, src/fault_text.cpp); no head-unit build has it.
 # The C of others (SQLite, Zstandard) and the fonts' data: their warnings
 # are not ours, -w.
-HOST_COMPILE = $(CXX) $(APP_INC) $(APP_CXXFLAGS)
+HOST_COMPILE = $(CXX) $(APP_INC) $(APP_CXXFLAGS) -DNF_DIAGNOSTICS_TESTING
 ASAN_COMPILE = $(HOST_COMPILE) $(ASAN_FLAGS)
 HOST_C_COMPILE = $(CC) -std=gnu99 -O2 -w $(NBT_SDK_INC) $(NBT_SDK_UI_INC) $(CFLAGS)
 
@@ -260,13 +262,14 @@ VM_TITLES := data/fault_text/assets/en.sqlite.zst data/fault_text/assets/fr.sqli
 VM_USER := NBT_LAUNCH=user NBT_SURFACE=5 NBT_RUNNER_FAKE_GL=1 NBT_RUNNER_FAKE_CHANNELS=1
 # The pages must be the desktop's, every byte (the SDK's NEON LVGL on NBT EVO,
 # its portable path on the NBT): tools/first_frame.py runs the desktop build's
-# health check for their digests.
+# health check for their digests. The fault titles are read after ready: 6 s
+# for two catalogues in the VM, so the health check gets 20 s to log them.
 vm-test: $(VM_FILES) $(HOST_APP) $(VM_TITLES)
 	frames="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frames" && \
 	expect=() && while IFS= read -r line; do expect+=(-x "$$line"); done <<< "$$frames" && \
 	QEMU_RUN_SECS=120 $(NBT_SDK_VM_RUN) \
 		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr $(VM_PROGRAM) &" \
-		-c "waitfor /none 10" $(VM_SLAY) \
+		-c "waitfor /none 20" $(VM_SLAY) \
 		$(if $(filter native,$(FORM)),,-c "$(VM_USER) NBT_DATA_DIR=/dev/shmem $(VM_PROGRAM) &" \
 			-c "waitfor /none 10" $(VM_SLAY) -x 'fake-(gl|video): closed: [1-9][0-9]* frames') \
 		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \

@@ -38,10 +38,11 @@ $(eval $(call runtime_rules,ASAN,asan,asan,RUNTIME_ASAN_COMPILE))
 $(eval $(call runtime_rules,NATIVE,native,native-c,NATIVE_C_COMPILE))
 $(eval $(call runtime_rules,MOD,mod,mod-c,MOD_C_COMPILE))
 
-$(BUILD_DIR)/fault-probe: tests/fault_probe.cpp $(OBJ_DIR)/host/src/fault_text.o $(RUNTIME_HOST)
-	$(HOST_COMPILE) $^ -lm -o $@
-$(BUILD_DIR)/fault-probe-asan: tests/fault_probe.cpp $(OBJ_DIR)/asan/src/fault_text.o $(RUNTIME_ASAN)
-	$(ASAN_COMPILE) $^ -lm -o $@
+# With the SDK: the reader's thread ends on its nbt::app::Completion.
+$(BUILD_DIR)/fault-probe: tests/fault_probe.cpp $(OBJ_DIR)/host/src/fault_text.o $(RUNTIME_HOST) $(NBT_SDK_HOST_LIBS)
+	$(HOST_COMPILE) $^ $(NBT_SDK_HOST_LDLIBS) -o $@
+$(BUILD_DIR)/fault-probe-asan: tests/fault_probe.cpp $(OBJ_DIR)/asan/src/fault_text.o $(RUNTIME_ASAN) $(NBT_SDK_ASAN_LIBS)
+	$(ASAN_COMPILE) $^ $(NBT_SDK_HOST_LDLIBS) -o $@
 
 $(BUILD_DIR)/ui-probe: tests/ui_probe.cpp $(OBJ_DIR)/host/src/i18n.o $(OBJ_DIR)/host/src/text.o $(NBT_SDK_UI_HOST_LIBS)
 	$(HOST_COMPILE) $^ $(NBT_SDK_HOST_LDLIBS) -o $@

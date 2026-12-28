@@ -1,17 +1,43 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "fault_text.hpp"
+#include <new>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sqlite3.h>
 #include <zstd.h>
+#ifdef NF_DIAGNOSTICS_TESTING
+#include <unistd.h>
+#endif
+#include "nbt/app/clock.hpp"
+#include "nbt/app/completion.hpp"
 #include "nbt/app/log.hpp"
 
 namespace diagnostics {
 namespace {
 struct Catalogue { sqlite3* db; sqlite3_stmt* query; };
+// The UI thread's, as everything of SQLite's once a reading was joined.
 Catalogue english = {}, selected = {};
 const char* language = "en";
+
+// A reading: the thread's own until `finished`, the UI thread's once joined.
+// SQLite is built without locks: the two never use it at the same time.
+struct Reading {
+  Reading() : language("en") {
+    english.db = selected.db = NULL;
+    english.query = selected.query = NULL;
+    assets[0] = wanted[0] = 0;
+  }
+  char assets[1024];
+  char wanted[16];
+  Catalogue english, selected;
+  const char* language;
+  nbt::app::Completion stop;      // asked to end at its next step
+  nbt::app::Completion finished;  // nothing of it is touched by its thread any more
+};
+Reading* reading = NULL;  // going, or ended and not joined yet
+pthread_t reader;
 
 void close(Catalogue& cat) {
   sqlite3_finalize(cat.query);
@@ -70,30 +96,103 @@ const char* lookup(Catalogue& cat, uint8_t address, uint32_t dtc) {
   const char* text = reinterpret_cast<const char*>(sqlite3_column_text(cat.query, 0));
   return text && *text ? text : NULL;
 }
-}  // namespace
 
-bool fault_text_open(const char* assets, const char* wanted) {
-  fault_text_close();
+bool stopping(Reading* work) {
+  return work->stop.wait(0) == nbt::app::Completion::kCompleted;
+}
+
+void* read_catalogues(void* arg) {
+  Reading* work = static_cast<Reading*>(arg);
+#ifdef NF_DIAGNOSTICS_TESTING
+  // The tests' slow head unit (desktop builds only): the reading starts once
+  // the file this names is gone; asked to end, it ends at once.
+  const char* hold = getenv("NBT_TEST_FAULT_TITLES_HOLD");
+  while (hold && *hold && !access(hold, F_OK) &&
+         work->stop.wait(20) != nbt::app::Completion::kCompleted) {
+  }
+#endif
+  const uint64_t started = nbt::app::monotonic_ms();
   // Not zh-TW: the data set's own titles for Taiwan are English.
   static const char* const codes[] = {"en", "de", "fr", "it", "es", "zh", "ja",
                                       "cs", "pl", "pt", "ru", "ko"};
-  for (unsigned i = 0; wanted && i < sizeof(codes) / sizeof(codes[0]); ++i) {
-    if (!strcmp(wanted, codes[i])) language = codes[i];
+  const char* wanted = "en";
+  for (unsigned i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i) {
+    if (!strcmp(work->wanted, codes[i])) wanted = codes[i];
   }
-  const bool fallback = open(english, assets, "en");
-  if (strcmp(language, "en") &&
-      !open(selected, assets, !strcmp(language, "zh") ? "zh-cn" : language)) language = "en";
-  nbt::app::log_info("fault titles: %s, English %s", language, fallback ? "available" : "missing");
-  return selected.db || english.db;
+  const bool fallback = !stopping(work) && open(work->english, work->assets, "en");
+  if (strcmp(wanted, "en") &&
+      (stopping(work) ||
+       !open(work->selected, work->assets, !strcmp(wanted, "zh") ? "zh-cn" : wanted))) {
+    wanted = "en";
+  }
+  work->language = wanted;
+  if (stopping(work)) {
+    nbt::app::log_info("fault titles: not read, closing");
+  } else {
+    nbt::app::log_info("fault titles: %s, English %s, read in %u ms", wanted,
+                       fallback ? "available" : "missing",
+                       static_cast<unsigned>(nbt::app::monotonic_ms() - started));
+  }
+  work->finished.complete();
+  return NULL;
 }
-void fault_text_close() {
+
+// The reading ended (or is waited for here): its catalogues become ours.
+void take() {
+  pthread_join(reader, NULL);
+  english = reading->english;
+  selected = reading->selected;
+  language = reading->language;
+  delete reading;
+  reading = NULL;
+}
+}  // namespace
+
+bool fault_text_start(const char* assets, const char* wanted) {
+  fault_text_close();
+  Reading* work = new (std::nothrow) Reading;
+  const bool fits = work && work->stop.valid() && work->finished.valid() &&
+                    snprintf(work->assets, sizeof(work->assets), "%s", assets ? assets : "") <
+                        static_cast<int>(sizeof(work->assets));
+  if (fits) snprintf(work->wanted, sizeof(work->wanted), "%s", wanted ? wanted : "");
+  if (!fits || pthread_create(&reader, NULL, &read_catalogues, work)) {
+    delete work;
+    nbt::app::log_info("fault titles: not read, the reading could not start");
+    return false;
+  }
+  reading = work;
+  return true;
+}
+bool fault_text_open(const char* assets, const char* wanted) {
+  return fault_text_start(assets, wanted) && fault_text_wait() && (selected.db || english.db);
+}
+bool fault_text_loading() {
+  if (!reading) return false;
+  if (reading->finished.wait(0) != nbt::app::Completion::kCompleted) return true;
+  take();
+  return false;
+}
+bool fault_text_wait(unsigned wait_ms) {
+  if (!reading) return true;
+  if (wait_ms && reading->finished.wait(wait_ms) != nbt::app::Completion::kCompleted) return false;
+  take();
+  return true;
+}
+void fault_text_cancel() {
+  if (reading) reading->stop.complete();
+}
+bool fault_text_close(unsigned wait_ms) {
+  fault_text_cancel();
+  if (!fault_text_wait(wait_ms)) return false;
   close(selected);
   close(english);
   language = "en";
+  return true;
 }
 const char* fault_title(uint8_t address, uint32_t dtc) {
+  if (fault_text_loading()) return NULL;
   const char* title = lookup(selected, address, dtc);
   return title ? title : lookup(english, address, dtc);
 }
-const char* fault_language() { return language; }
+const char* fault_language() { return fault_text_loading() ? "en" : language; }
 }  // namespace diagnostics

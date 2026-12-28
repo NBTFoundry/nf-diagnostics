@@ -31,6 +31,21 @@ VERIFY = Path(os.environ.get("NBT_VERIFY", MGR_DIR / "build" / "nbt-verify"))
 
 PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
+# NBT Manager stops an application that is not ready 5 s after its start. On
+# the desktop, where the whole start takes a few hundredths of a second, later
+# than this means something slow came back before ready.
+READY_LIMIT = 1.0
+
+
+def ready_within(test, rfd, started, app):
+    """The ready byte on `rfd`, as NBT Manager waits for it; the seconds it took."""
+    readable, _, _ = select.select([rfd], [], [], 5.0)
+    took = time.monotonic() - started
+    test.assertEqual(os.read(rfd, 1) if readable else b"", b"R",
+                     "it did not signal ready within 5 s")
+    test.assertLess(took, READY_LIMIT, app.seen[-20:])
+    return took
+
 
 def controller_state(sequence, keys=0, rotation=0):
     return struct.pack("<BBBBIIi", 0x43, 1, 1, 0, sequence, keys, rotation)
@@ -124,6 +139,44 @@ class CheckLaunchTest(unittest.TestCase):
                     app.proc.kill()
                 os.close(rfd)
                 os.close(lease_fd)
+
+    def test_ready_does_not_wait_for_the_fault_titles(self):
+        """The fault titles (tens of megabytes to unpack) are read after ready,
+        aside: cars stopped 0.15.0 for not being ready within 5 s. Here they
+        take for ever (NBT_TEST_FAULT_TITLES_HOLD): ready comes at once, the
+        heartbeats go on, the titles follow once they can be read, and a stop
+        does not wait for them."""
+        for release in (True, False):
+            with self.subTest(titles_read=release), tempfile.TemporaryDirectory() as data:
+                hold = Path(data) / "hold"
+                hold.write_text("")
+                lease_fd = os.open(Path(data) / "lease", os.O_CREAT | os.O_RDWR, 0o600)
+                rfd, wfd = os.pipe()
+                env = {"NBT_LAUNCH": "check", "NBT_DATA_DIR": data, "NBT_LANGUAGE": "fr",
+                       "NBT_TEST_FAULT_TITLES_HOLD": str(hold)}
+                started = time.monotonic()
+                app = App(env, ["--ready-fd", str(wfd), "--lease-fd", str(lease_fd)], (wfd, lease_fd))
+                os.close(wfd)
+                try:
+                    ready_within(self, rfd, started, app)
+                    app.wait(r"ready, 1280x480")
+                    readable, _, _ = select.select([rfd], [], [], 3.0)  # a heartbeat meanwhile
+                    self.assertEqual(os.read(rfd, 1) if readable else b"", b"R")
+                    self.assertFalse(any("fault titles" in line for line in app.seen), app.seen)
+                    if release:
+                        hold.unlink()
+                        app.wait(r"fault titles: fr, English available, read in \d+ ms", timeout=5)
+                    stopping = time.monotonic()
+                    self.assertEqual(app.stop(), 0, app.seen[-20:])
+                    self.assertLess(time.monotonic() - stopping, 1.0)
+                    self.assertNotIn(b"still busy while closing", app.buf)
+                    if not release:
+                        self.assertIn(b"fault titles: not read, closing", app.buf)
+                finally:
+                    if app.proc.poll() is None:
+                        app.proc.kill()
+                    os.close(rfd)
+                    os.close(lease_fd)
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK), f"{APP} not built")
@@ -312,7 +365,7 @@ class FaultCodesTest(unittest.TestCase):
                 raise AssertionError(f"{text!r} not a row of the page:\n{self.page()}")
             time.sleep(0.05)
 
-    def launch(self, caps, fixed, language="en", assets=None):
+    def launch(self, caps, fixed, language="en", assets=None, args=(), extra=None):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp), "NBT_BRIDGE_CAPS": caps,
@@ -321,11 +374,12 @@ class FaultCodesTest(unittest.TestCase):
         }
         if assets is not None:
             env["NBT_ASSETS_DIR"] = str(assets)
+        env.update(extra or {})
         if "controller" in fixed:
             fixed = dict(fixed)
             fixed[8] = fixed.pop("controller")
             env["NBT_CONTROLLER_FD"] = "8"
-        app = App(env, fixed=fixed)
+        app = App(env, args, fixed=fixed)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         return app
 
@@ -344,8 +398,8 @@ class FaultCodesTest(unittest.TestCase):
                 app = self.launch("show,diag,companion", {10: self.diag_app.fileno(),
                                   11: self.page_fd}, language=language)
                 titles = "en" if language == "zh-TW" else language  # Taiwan's titles are English
+                app.wait("ready, 1280x480")  # first: the titles are read after it
                 app.wait("fault titles: " + titles + ", English available")
-                app.wait("ready, 1280x480")
                 self.wait_page(ui["not_read_yet"])
                 self.assertIn(ui["read_all"], self.page())
                 self.tap("read")
@@ -370,6 +424,69 @@ class FaultCodesTest(unittest.TestCase):
                 self.wait_page(ui["explain_not_parked"])
                 self.car.moving = False
                 self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_start_is_ready_before_the_fault_titles_and_codes_get_theirs_later(self):
+        """A user start as NBT Manager makes it (--ready-fd 3 --lease-fd 4, ready
+        within 5 s or stopped), on a head unit too busy to unpack the fault
+        titles (NBT_TEST_FAULT_TITLES_HOLD keeps them from being read): ready
+        comes at once, the heartbeats go on, the codes read meanwhile show
+        with "Loading" where their title goes, and the titles fill in once
+        read. Before, the titles were read ahead of ready: cars stopped
+        Diagnostics 0.15.0 at its start."""
+        hold = self.tmp / "hold"
+        hold.write_text("")
+        lease_fd = os.open(self.tmp / "lease", os.O_CREAT | os.O_RDWR, 0o600)
+        self.addCleanup(os.close, lease_fd)
+        rfd, wfd = os.pipe()
+        self.addCleanup(os.close, rfd)
+        started = time.monotonic()
+        app = self.launch("show,diag,companion",
+                          {3: wfd, 4: lease_fd, 10: self.diag_app.fileno(), 11: self.page_fd},
+                          args=["--ready-fd", "3", "--lease-fd", "4"],
+                          extra={"NBT_TEST_FAULT_TITLES_HOLD": str(hold)})
+        os.close(wfd)
+        ready_within(self, rfd, started, app)
+        app.wait(r"ready, 1280x480")
+
+        # The first page needs no title; a read meanwhile gives the codes.
+        self.wait_page("Not read yet.")
+        self.tap("read")
+        self.wait_row("DME (engine): 120308 active, 2A2A00 stored, P0301 OBD, P1234 OBD, P0420 OBD")
+        self.tap("units", "u0")
+        self.wait_row("120308 active, Loading, warning light on")
+        self.assertTrue(self.has_row("2A2A00 stored, Loading"), self.page())
+        # A code the titles will not name waits for them too, then says its type.
+        self.assertTrue(self.has_row("P0301 OBD stored, pending: Cylinder 1 Misfire Detected"))
+        self.tap("codes", "k1120308")
+        self.wait_page("title\tDME - 120308\n")
+        self.wait_page("text\tSeen 5 times.\n")
+        self.assertIn("text\tLoading\n", self.page())
+        self.assertNotIn("not described here", self.page())
+
+        # Heartbeats while the titles are still not there: NBT Manager stops
+        # an application silent for 3 s.
+        last, beats = time.monotonic(), 0
+        while beats < 3:
+            readable, _, _ = select.select([rfd], [], [], 3.0)
+            self.assertEqual(os.read(rfd, 1) if readable else b"", b"R", "no heartbeat for 3 s")
+            self.assertLess(time.monotonic() - last, 3.0)
+            last, beats = time.monotonic(), beats + 1
+        self.assertFalse(any("fault titles" in line for line in app.seen), app.seen)
+        self.assertIn("text\tLoading\n", self.page())
+
+        # Read at last: the page and the rows shown get their titles.
+        hold.unlink()
+        app.wait(r"fault titles: en, English available, read in \d+ ms", timeout=5)
+        self.wait_page("text\tCharging pressure control, plausibility Pressure too low\n")
+        self.assertNotIn("Loading", self.page())
+        self.tap("unit")
+        self.wait_row("120308 active, Charging pressure control, plausibility Pressure too low, "
+                      "warning light on")
+        self.assertTrue(
+            self.has_row("2A2A00 stored, Charging pressure actuator for VNT 2, activation: "
+                         "Short circuit to B+"))
+        self.assertNotIn("Loading", self.page())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_translated_ui_survives_missing_fault_catalogues(self):
         ui = catalog("zh")

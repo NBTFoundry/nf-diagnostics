@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "choice.hpp"
+#include "fault_text.hpp"
 #include "i18n.hpp"
 #include "nbt/app/log.hpp"
 #include "nbt/ui/kit_text.hpp"
@@ -34,7 +35,8 @@ Screen::Screen(const UnitResult* results, const CodeDetails* details, const unsi
       made_page_(-1),
       made_unit_(-1),
       made_code_(-1),
-      made_chosen_(0) {
+      made_chosen_(0),
+      made_loading_(false) {
   focus_[kList] = focus_[kUnit] = focus_[kCode] = focus_[kChoice] = 0;
   code_page_.lines = 0;
   title_[0] = status_[0] = line_[0][0] = line_[1][0] = 0;
@@ -68,10 +70,12 @@ void Screen::settle() {
 
 void Screen::rows(uint64_t version) {
   const unsigned chosen = *chosen_;
+  const bool loading = fault_text_loading();
   if (version == version_ && made_page_ == page_ && made_unit_ == static_cast<int>(unit_) &&
-      made_code_ == code_ && made_chosen_ == chosen) {
+      made_code_ == code_ && made_chosen_ == chosen && made_loading_ == loading) {
     return;
   }
+  made_loading_ = loading;
   version_ = version;
   made_page_ = page_;
   made_unit_ = static_cast<int>(unit_);

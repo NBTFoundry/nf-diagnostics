@@ -33,7 +33,8 @@ class Screen {
    * moved closes. */
   void settle();
   /* `page` as the state shows it: the results at `version` (they change
-   * only with it), `available` diagnostics, `busy` reading or clearing. */
+   * only with it), `available` diagnostics, `busy` reading or clearing. The
+   * rows are made again when the fault titles have been read too. */
   void fill(nbt::ui::Page& page, uint64_t version, bool available, bool busy);
   /* What `action` on `page` (as filled) asks for; `*unit` for kRead, kClear,
    * kDetails (then code() is the code's row) and kToggle (turn it on or off
@@ -73,6 +74,7 @@ class Screen {
   uint64_t version_;
   int made_page_, made_unit_, made_code_;
   unsigned made_chosen_;
+  bool made_loading_;  // the fault titles were still read: made again with them
   nbt::ui::Dialog question_;
   CodePage code_page_;
   char title_[128], status_[64], line_[2][512];

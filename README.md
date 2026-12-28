@@ -210,7 +210,9 @@ and likely causes keep their English source text.
 
 The databases remain compressed in `NBT_ASSETS_DIR`. Statically linked SQLite
 and Zstandard open the selected catalogue and English in memory, without
-writing an uncompressed database to disk. `make package-assets` stages only
+writing an uncompressed database to disk. They are read once the application
+is ready and its first page shown, on a thread of their own (seconds on a
+busy head unit): a code read before shows "Loading" where its title goes. `make package-assets` stages only
 these languages; source databases retain the translation IDs.
 `make fault-assets` regenerates them; `make title-fonts` draws every character
 of their titles, at the size of the kit's line font, into `src/fault_fonts`

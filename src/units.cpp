@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "fault_text.hpp"
+#include "nbt/ui/kit_text.hpp"
 
 namespace diagnostics {
 
@@ -138,6 +139,19 @@ const CodeRange kEngineRanges[] = {
 
 }  // namespace
 
+namespace {
+
+/* A code's title from the catalogues; while they are still read (the first
+ * seconds after a start), the kit's "Loading" in its place: the title, or
+ * what stands for a code without one, follows once they are there. */
+const char* title_of(const Unit& unit, uint32_t dtc) {
+  const char* title = fault_title(unit.address, dtc);
+  if (!title && fault_text_loading()) title = nbt::ui::kit::word(nbt::ui::kit::K_LOADING);
+  return title;
+}
+
+}  // namespace
+
 const char* code_category(const Unit& unit, uint32_t dtc) {
   if (network_code(dtc)) return tr(T_KIND_NETWORK);
   if (dtc >= 0x020000u && dtc <= 0x02FFFFu) return tr(T_KIND_UNIT);
@@ -153,7 +167,7 @@ const char* code_category(const Unit& unit, uint32_t dtc) {
 void code_note(const Unit& unit, const Code& code, char* out, size_t size) {
   const uint8_t status = code.status;
   out[0] = 0;
-  const char* title = fault_title(unit.address, code.dtc);
+  const char* title = title_of(unit, code.dtc);
   if (title) {
     append(out, size, title);
   } else {
@@ -614,7 +628,7 @@ bool code_page(const Unit& unit, const UnitResult& result, int row, const CodeDe
     format_code(result.codes[i].dtc, code);
     putf(out->title, sizeof(out->title), "%s - %s", unit.name, code);
     fit(out->state, sizeof(out->state), code_state(status));
-    const char* title = fault_title(unit.address, result.codes[i].dtc);
+    const char* title = title_of(unit, result.codes[i].dtc);
     const char* category = code_category(unit, result.codes[i].dtc);
     if (title) {
       fit(out->info, sizeof(out->info), title);
