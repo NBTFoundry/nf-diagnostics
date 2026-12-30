@@ -264,16 +264,25 @@ VM_USER := NBT_LAUNCH=user NBT_SURFACE=5 NBT_RUNNER_FAKE_GL=1 NBT_RUNNER_FAKE_CH
 # its portable path on the NBT): tools/first_frame.py runs the desktop build's
 # health check for their digests. The fault titles are read after ready: 6 s
 # for two catalogues in the VM, so the health check gets 20 s to log them.
+# With the runner, a third start is stopped 1 s in, its first catalogue half
+# unpacked: longer than closing waits, so it ends on _exit. No start may
+# crash, that one included (NBT EVO, 0.17.1: fflush(NULL) before _exit).
+# (The x86 VM, on KVM, may unpack the catalogue in time.)
+VM_LOG := $(BUILD_DIR)/vm-test.log
+VM_BUSY_EXIT := $(if $(filter x86,$(QNX_CPU)),,-x 'titles: still busy while closing; finishing exit')
 vm-test: $(VM_FILES) $(HOST_APP) $(VM_TITLES)
 	frames="$$(NBT_LANGUAGE=fr $(PYTHON) tools/first_frame.py $(HOST_APP))" && test -n "$$frames" && \
 	expect=() && while IFS= read -r line; do expect+=(-x "$$line"); done <<< "$$frames" && \
-	QEMU_RUN_SECS=120 $(NBT_SDK_VM_RUN) \
+	QEMU_RUN_SECS=120 QEMU_KEEP_LOG=$(VM_LOG) $(NBT_SDK_VM_RUN) \
 		-c "NBT_LAUNCH=check NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr $(VM_PROGRAM) &" \
 		-c "waitfor /none 20" $(VM_SLAY) \
 		$(if $(filter native,$(FORM)),,-c "$(VM_USER) NBT_DATA_DIR=/dev/shmem $(VM_PROGRAM) &" \
-			-c "waitfor /none 10" $(VM_SLAY) -x 'fake-(gl|video): closed: [1-9][0-9]* frames') \
+			-c "waitfor /none 10" $(VM_SLAY) -x 'fake-(gl|video): closed: [1-9][0-9]* frames' \
+			-c "$(VM_USER) NBT_DATA_DIR=/dev/shmem NBT_ASSETS_DIR=/proc/boot NBT_LANGUAGE=fr $(VM_PROGRAM) &" \
+			-c "waitfor /none 1" $(VM_SLAY) $(VM_BUSY_EXIT)) \
 		-x 'ready, 1280x480' -x 'fault titles: fr, English available' "$${expect[@]}" \
 		$(VM_FILES) $(VM_TITLES)
+	@! grep -a 'FATAL sig=' $(VM_LOG) || { echo "vm-test: a start crashed"; exit 1; }
 
 # Every language's pages, the car's against the desktop's (Chinese, Japanese
 # and Korean glyphs drawn too).

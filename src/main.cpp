@@ -215,7 +215,8 @@ int main(int argc, char** argv) {
     nbt::app::log_info("%s: still busy while closing; finishing exit",
                        scanner_stopped ? "fault titles" : "scanner");
     lifecycle.close_fds();
-    fflush(NULL);
+    // No fflush(NULL): the log is written line by line, and the head unit's C
+    // library (picolibc) reads through the null stream.
     _exit(0);
   }
   lifecycle.close_fds();
