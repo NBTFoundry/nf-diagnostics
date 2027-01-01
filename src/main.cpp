@@ -48,14 +48,17 @@ void log_choice(const char* what, unsigned chosen) {
 
 /* Turns `unit` on or off for Read all and keeps the choice in the
  * application's folder. */
-void toggle(unsigned* chosen, unsigned unit, const char* dir) {
+void toggle(unsigned* chosen, unsigned unit, const nbt::app::Lifecycle& lifecycle) {
   const unsigned next = diagnostics::toggle_unit(*chosen, unit);
   if (next == *chosen) {
     nbt::app::log_info("units to read: %s stays on (the last one)", diagnostics::kUnits[unit].name);
     return;
   }
   *chosen = next;
-  log_choice(diagnostics::save_choice(dir, next) ? "" : " (not saved)", next);
+  /* The heartbeat goes on while a slow disk takes its time: a tick set then ended Diagnostics. */
+  const nbt::app::Lifecycle::Beat beat(lifecycle);
+  const bool saved = diagnostics::save_choice(lifecycle.data_dir(), next);
+  log_choice(saved ? "" : " (not saved)", next);
 }
 
 /* A health check draws each page once, off screen, so the check covers
@@ -137,7 +140,7 @@ int main(int argc, char** argv) {
       unsigned unit = 0;
       const Screen::Request request = screen.act(page, action, &unit);
       if (request == Screen::kReadAll) scanner.read_all(chosen);
-      if (request == Screen::kToggle) toggle(&chosen, unit, lifecycle.data_dir());
+      if (request == Screen::kToggle) toggle(&chosen, unit, lifecycle);
       if (request == Screen::kRead) scanner.read(unit);
       if (request == Screen::kClear) scanner.clear(unit);
       if (request == Screen::kDetails) {
@@ -164,7 +167,7 @@ int main(int argc, char** argv) {
         scanner.read_all(chosen);
         break;
       case diagnostics::PhonePage::kToggle:
-        toggle(&chosen, unit, lifecycle.data_dir());
+        toggle(&chosen, unit, lifecycle);
         break;
       case diagnostics::PhonePage::kClear:
         scanner.clear(unit);

@@ -19,6 +19,7 @@ import threading
 import time
 import unittest
 
+from slow_disk import Heartbeat, slow_rename
 from test_ui_text import catalog, fill
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -365,7 +366,7 @@ class FaultCodesTest(unittest.TestCase):
                 raise AssertionError(f"{text!r} not a row of the page:\n{self.page()}")
             time.sleep(0.05)
 
-    def launch(self, caps, fixed, language="en", assets=None, args=(), extra=None):
+    def launch(self, caps, fixed, language="en", assets=None, args=(), extra=None, fds=()):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp), "NBT_BRIDGE_CAPS": caps,
@@ -379,7 +380,7 @@ class FaultCodesTest(unittest.TestCase):
             fixed = dict(fixed)
             fixed[8] = fixed.pop("controller")
             env["NBT_CONTROLLER_FD"] = "8"
-        app = App(env, args, fixed=fixed)
+        app = App(env, args, fds, fixed=fixed)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         return app
 
@@ -628,6 +629,22 @@ class FaultCodesTest(unittest.TestCase):
         app.wait(r"units to read: 9 of 9")
         self.wait_page("button\tread\tRead all units\n")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_unit_turned_off_on_a_slow_disk_keeps_diagnostics_open(self):
+        beat = Heartbeat(self.tmp)
+        app = self.launch("show,diag,companion", {10: self.diag_app.fileno(), 11: self.page_fd},
+                          args=beat.args, extra=slow_rename(self.tmp, 3500), fds=beat.fds)
+        beat.started()
+        app.wait(r"diagnostics on, phone page on")
+        self.wait_page("button\tread\tRead all units\n")
+        self.tap("choose")
+        self.wait_page("title\tUnits to read\n")
+        self.tap("pick", "u1")
+        self.wait_row("DME2 (second engine): off")
+        self.assertEqual((self.tmp / "units").read_text(), "NBTUNITS1\noff=13\n")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        beat.join(5)
+        self.assertLess(beat.longest, 2.0)
 
     def test_a_code_opens_on_its_own_page(self):
         mine, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
