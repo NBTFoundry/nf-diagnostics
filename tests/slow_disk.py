@@ -28,7 +28,9 @@ def slow_rename(folder, ms):
     source, library = Path(folder) / "slow.c", Path(folder) / "slow.so"
     source.write_text(SOURCE)
     subprocess.run([os.environ.get("CC", "cc"), "-shared", "-fPIC", "-o", library, source, "-ldl"], check=True)
-    return {"LD_PRELOAD": str(library), "SLOW_RENAME_MS": str(ms)}
+    # An AddressSanitizer build wants its runtime before any preloaded library, this one too.
+    asan = ":".join(filter(None, (os.environ.get("ASAN_OPTIONS"), "verify_asan_link_order=0")))
+    return {"LD_PRELOAD": str(library), "SLOW_RENAME_MS": str(ms), "ASAN_OPTIONS": asan}
 
 
 class Heartbeat(threading.Thread):
